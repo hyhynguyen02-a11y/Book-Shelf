@@ -374,6 +374,100 @@ $('#mImport').onchange = async e => {
   } catch (err) { alert('Không khôi phục được: ' + err.message); }
 };
 
+/* ---------- Xuất ảnh kệ sách ---------- */
+const picture = src => new Promise(ok => {
+  const i = new Image();
+  i.onload = () => ok(i);
+  i.onerror = () => ok(null);
+  i.src = src;
+});
+async function shelfImage(size) {
+  const large = size === 'large';
+  const W = 1050, H = large ? 1100 : 490, edge = 24, board = 22;
+  const used = state.shelves.filter(r => r.length);
+  const count = large ? 3 : 1;
+  const rows = Array.from({ length: count }, (_, i) => used[i] || []);
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = c.getContext('2d');
+  const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+  g.fillStyle = css('--edge');
+  g.fillRect(0, 0, W, H);
+  const rowH = (H - edge * (count + 1)) / count, inner = W - edge * 2;
+
+  for (let n = 0; n < count; n++) {
+    const top = edge + n * (rowH + edge), floor = top + rowH - board;
+    g.fillStyle = css('--back');
+    g.fillRect(edge, top, inner, rowH);
+    const shade = g.createLinearGradient(0, top, 0, top + rowH * .3);
+    shade.addColorStop(0, '#0006');
+    shade.addColorStop(1, '#0000');
+    g.fillStyle = shade;
+    g.fillRect(edge, top, inner, rowH * .3);
+    g.fillStyle = css('--wood');
+    g.fillRect(edge, floor, inner, board);
+
+    // Đo bề rộng (cm) từng món để thu nhỏ cho vừa một tầng
+    const parts = await Promise.all(rows[n].map(async it => {
+      if (it.type === 'book') return { it, w: Math.max(2.4, it.cm * (it.ratio || .16)), img: images[it.spine] && await picture(images[it.spine]) };
+      if (it.kind === 'photo') {
+        const img = images[it.img] && await picture(images[it.img]);
+        return { it, img, w: img ? it.cm * img.width / img.height : 0 };
+      }
+      const d = DECOR[it.kind];
+      if (!d) return { it, w: 0 };
+      const src = svg(d.w, d.body).replace('<svg ', `<svg width="${d.w * 6}" height="600" `);
+      return { it, w: it.cm * d.w / 100, img: await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)) };
+    }));
+    const gap = p => p.it.type === 'book' ? .3 : 1.6;
+    const total = parts.reduce((a, p) => a + p.w + gap(p), 0);
+    const u = Math.min((rowH - board - 12) / 34, (inner - 32) / (total || 1));
+    let x = edge + 16;
+    for (const p of parts) {
+      const w = p.w * u, h = p.it.cm * u, y = floor - h;
+      if (p.it.type !== 'book') x += .65 * u;
+      if (p.img) g.drawImage(p.img, x, y, w, h);
+      else if (p.it.type === 'book') {
+        g.fillStyle = p.it.color;
+        g.fillRect(x, y, w, h);
+        g.save();
+        g.beginPath();
+        g.rect(x, y + 6, w, h - 12);
+        g.clip();
+        g.translate(x + w / 2, y + h / 2);
+        g.rotate(Math.PI / 2);
+        g.fillStyle = textColor(p.it.color);
+        g.font = `600 ${Math.min(w * .6, 30)}px Georgia, serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(p.it.title, 0, 0);
+        g.restore();
+      }
+      x += w + (p.it.type === 'book' ? .3 : .95) * u;
+    }
+  }
+  return c;
+}
+let shotFile;
+async function showShot() {
+  $('#sSave').disabled = true;
+  const c = await shelfImage($('#sSize').value);
+  $('#sImg').src = c.toDataURL('image/png');
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  shotFile = new File([blob], 'ke-sach.png', { type: 'image/png' });
+  $('#sSave').disabled = false;
+}
+$('#mShot').onclick = () => { $('#dlgMore').close(); $('#dlgShot').showModal(); showShot(); };
+$('#sSize').onchange = showShot;
+$('#sSave').onclick = async () => {
+  if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [shotFile] })) {
+    try { await navigator.share({ files: [shotFile] }); } catch (e) { /* người dùng huỷ */ }
+    return;
+  }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(shotFile), download: shotFile.name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
 (async () => {
   try {
     db = await openDB();

@@ -70,10 +70,17 @@
   <button id="mAddShelf">Thêm một tầng kệ</button>
   <button id="mDelShelf">Bỏ tầng trống cuối cùng</button>
   <label>Màu gỗ<select id="mWood"><option value="oak">Gỗ sồi</option><option value="walnut">Gỗ óc chó</option><option value="white">Trắng</option></select></label>
+  <button id="mShot">Lưu ảnh kệ sách (làm widget)</button>
   <button id="mExport">Sao lưu ra file</button>
   <label class="pick">Khôi phục từ file<input type="file" accept=".json,application/json" id="mImport"></label>
   <p class="small">Dữ liệu chỉ nằm trên thiết bị này. Hãy sao lưu thường xuyên. Muốn chuyển sang máy khác: sao lưu ở đây rồi khôi phục ở máy kia.</p>
   <menu><button data-close>Đóng</button></menu>
+</dialog>
+<dialog id="dlgShot">
+  <h2>Ảnh kệ sách</h2>
+  <label>Cỡ widget<select id="sSize"><option value="large">Lớn (vuông, tối đa 3 tầng)</option><option value="medium">Vừa (ngang, 1 tầng)</option></select></label>
+  <img id="sImg" alt="Ảnh kệ sách">
+  <menu><button data-close>Đóng</button><button id="sSave" class="primary">Lưu ảnh</button></menu>
 </dialog>
 <script src="app.js"></script>
 </body>
