@@ -234,6 +234,16 @@ function preview(label, data) {
   const input = label.querySelector('input');
   label.replaceChildren(data ? Object.assign(new Image(), { src: data, alt: 'Chạm để đổi ảnh' }) : 'Chụp / chọn ảnh', input);
 }
+let thickTouched;
+// Hiện độ dày và kéo dãn ảnh gáy xem trước cho đúng tỉ lệ
+function showThick() {
+  const t = +$('#fThick').value, cm = +$('#fHeight').value || 21;
+  $('#thickVal').textContent = t.toFixed(1).replace('.', ',') + ' cm';
+  const img = $('#pSpine img');
+  if (img) Object.assign(img.style, { width: t * 5 + 'px', height: Math.min(33, cm) * 5 + 'px', maxHeight: 'none', objectFit: 'fill' });
+}
+$('#fThick').oninput = () => { thickTouched = true; showThick(); };
+$('#fHeight').oninput = showThick;
 function openBook(it) {
   editing = it || null;
   draft = { spine: null, cover: null };
@@ -248,6 +258,9 @@ function openBook(it) {
   $('#rowColor').hidden = !!images[it?.spine];
   $('#eSpine').hidden = !images[it?.spine];
   $('#eCover').hidden = !images[it?.cover];
+  thickTouched = false;
+  $('#fThick').value = it ? it.cm * (it.ratio || .16) : 3.4;
+  showThick();
   $('#dlgBook').showModal();
 }
 for (const [inp, label, btn, key] of [['#fSpine', '#pSpine', '#eSpine', 'spine'], ['#fCover', '#pCover', '#eCover', 'cover']]) {
@@ -256,11 +269,13 @@ for (const [inp, label, btn, key] of [['#fSpine', '#pSpine', '#eSpine', 'spine']
     draft[key] = res;
     preview($(label), res.data);
     $(btn).hidden = false;
-    if (key === 'spine') $('#rowColor').hidden = true;
+    if (key === 'spine') { $('#rowColor').hidden = true; showThick(); }
   };
   $(inp).onchange = async e => {
     const res = await pickAndCrop(e.target, { max });
-    if (res) use(res);
+    if (!res) return;
+    if (key === 'spine' && !thickTouched) $('#fThick').value = (+$('#fHeight').value || 21) * Math.min(.8, res.ratio);
+    use(res);
   };
   $(btn).onclick = async () => {
     // Ảnh vừa chọn trong lần này, hoặc ảnh đã lưu của cuốn sách
@@ -290,8 +305,8 @@ $('#dlgBook form').onsubmit = async e => {
     it[key] = await addImage(p.data);
     it[key + 'Src'] = p.srcId || await addImage(p.source);
     it[key + 'Edit'] = p.edit;
-    if (key === 'spine') it.ratio = Math.min(.8, p.ratio);
   }
+  it.ratio = +$('#fThick').value / it.cm;
   if (isNew) place(it); else { await save(); await cleanImages(); render(); }
 };
 
@@ -381,8 +396,52 @@ $('#shelves').addEventListener('pointerdown', e => {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 });
-$('#shelves').onclick = e => { const el = e.target.closest('.item'); if (el && !justDragged) openItem(el.dataset.id); };
-$('#shelves').onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.id) { e.preventDefault(); openItem(e.target.dataset.id); } };
+function closeBook(el) {
+  const front = el.querySelector('.front');
+  el.classList.remove('open');
+  if (!front) return;
+  front.classList.add('out');
+  setTimeout(() => front.remove(), 300);
+}
+async function toggleBook(el) {
+  if (el.classList.contains('open')) return closeBook(el);
+  if (el.dataset.busy) return;
+  el.dataset.busy = 1;
+  const it = find(el.dataset.id);
+  const img = images[it.cover] && await picture(images[it.cover]);
+  delete el.dataset.busy;
+  document.querySelectorAll('.book.open').forEach(closeBook);
+  el.querySelector('.front')?.remove();
+  const front = document.createElement('div');
+  front.className = 'front';
+  if (img) front.append(Object.assign(img, { alt: 'Bìa ' + it.title }));
+  else {
+    const plain = document.createElement('div'), t = document.createElement('strong'), a = document.createElement('small');
+    plain.className = 'plain';
+    plain.style.backgroundColor = it.color;
+    plain.style.color = textColor(it.color);
+    t.textContent = it.title;
+    a.textContent = it.author || '';
+    plain.append(t, a);
+    front.append(plain);
+  }
+  const info = Object.assign(document.createElement('button'), { type: 'button', className: 'info', textContent: 'Chi tiết' });
+  front.append(info);
+  el.style.setProperty('--cr', img ? img.width / img.height : .68);
+  el.append(front);
+  el.classList.add('open');
+  setTimeout(() => el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }), 460);
+}
+function activate(el) {
+  if (el.classList.contains('book') && !document.body.classList.contains('arrange')) toggleBook(el);
+  else openItem(el.dataset.id);
+}
+$('#shelves').onclick = e => {
+  const el = e.target.closest('.item');
+  if (!el || justDragged) return;
+  if (e.target.closest('.info')) openItem(el.dataset.id); else activate(el);
+};
+$('#shelves').onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.id) { e.preventDefault(); activate(e.target); } };
 
 /* ---------- Nút chung, sao lưu ---------- */
 $('#btnBook').onclick = () => openBook();
@@ -390,6 +449,7 @@ $('#btnDecor').onclick = () => $('#dlgDecor').showModal();
 $('#btnMore').onclick = () => $('#dlgMore').showModal();
 $('#btnArrange').onclick = () => {
   const on = document.body.classList.toggle('arrange');
+  document.querySelectorAll('.book.open').forEach(closeBook);
   $('#btnArrange').textContent = on ? 'Xong' : 'Sắp xếp';
   $('#hint').hidden = !on;
 };
