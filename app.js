@@ -45,6 +45,47 @@ function cleanImages() {
   return tx(['images'], t => dead.forEach(k => t.objectStore('images').delete(k))).catch(fail);
 }
 
+/* ---------- Vân gỗ: tự vẽ, không cần tải ảnh nên chạy được offline ---------- */
+const grain = (() => {
+  const W = 720, H = 180, c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = c.getContext('2d');
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const knots = [[170, 55], [520, 135]];
+  for (let i = 0; i < 95; i++) {
+    const y = rnd() * H, amp = 1 + rnd() * 3, waves = 1 + (rnd() * 3 | 0), phase = rnd() * 7, light = rnd() < .28;
+    g.strokeStyle = light ? `rgba(255,228,185,${.06 + rnd() * .16})` : `rgba(45,20,4,${.07 + rnd() * .27})`;
+    g.lineWidth = .5 + rnd() * (rnd() < .1 ? 5 : 1.6);
+    for (const shift of [-H, 0, H]) {   // vẽ lặp để ghép liền mép trên và dưới
+      g.beginPath();
+      for (let x = 0; x <= W; x += 6) {
+        let py = y + shift + amp * Math.sin(x / W * Math.PI * 2 * waves + phase);
+        for (const [kx, ky] of knots) {   // vân uốn quanh mắt gỗ
+          const dy = py - ky;
+          py += (dy < 0 ? -1 : 1) * 9 * Math.exp(-(((x - kx) / 38) ** 2) - (dy / 20) ** 2);
+        }
+        x ? g.lineTo(x, py) : g.moveTo(x, py);
+      }
+      g.stroke();
+    }
+  }
+  for (const [x, y] of knots) {
+    for (let r = 4; r > 0; r--) {
+      g.strokeStyle = 'rgba(45,20,4,.28)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.ellipse(x, y, r * 4, r * 1.7, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(45,20,4,.45)';
+    g.beginPath();
+    g.ellipse(x, y, 5, 2.5, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  return c;
+})();
+document.documentElement.style.setProperty('--grain', `url(${grain.toDataURL()})`);
+
 /* ---------- Vẽ kệ ---------- */
 const find = id => state.shelves.flat().find(i => i.id === id);
 function textColor(hex) {
@@ -82,11 +123,11 @@ function itemEl(it) {
 function render() {
   document.body.dataset.wood = state.wood;
   $('#mWood').value = state.wood;
-  $('#shelves').replaceChildren(...state.shelves.map(row => {
+  $('#shelves').replaceChildren(...state.shelves.flatMap(row => {
     const s = document.createElement('section');
     s.className = 'shelf';
     s.append(...row.map(itemEl));
-    return s;
+    return [s, Object.assign(document.createElement('div'), { className: 'board' })];
   }));
   applySearch();
 }
@@ -410,7 +451,6 @@ async function toggleBook(el) {
   const it = find(el.dataset.id);
   const img = images[it.cover] && await picture(images[it.cover]);
   delete el.dataset.busy;
-  document.querySelectorAll('.book.open').forEach(closeBook);
   el.querySelector('.front')?.remove();
   const front = document.createElement('div');
   front.className = 'front';
@@ -425,8 +465,6 @@ async function toggleBook(el) {
     plain.append(t, a);
     front.append(plain);
   }
-  const info = Object.assign(document.createElement('button'), { type: 'button', className: 'info', textContent: 'Chi tiết' });
-  front.append(info);
   el.style.setProperty('--cr', img ? img.width / img.height : .68);
   el.append(front);
   el.classList.add('open');
@@ -439,7 +477,7 @@ function activate(el) {
 $('#shelves').onclick = e => {
   const el = e.target.closest('.item');
   if (!el || justDragged) return;
-  if (e.target.closest('.info')) openItem(el.dataset.id); else activate(el);
+  activate(el);
 };
 $('#shelves').onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.id) { e.preventDefault(); activate(e.target); } };
 
@@ -524,11 +562,14 @@ async function shelfImage(size) {
   g.fillStyle = css('--edge');
   g.fillRect(0, 0, W, H);
   const rowH = (H - edge * (count + 1)) / count, inner = W - edge * 2;
+  const wood = (x, y, w, h) => { g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(x, y, w, h); };
+  wood(0, 0, W, H);
 
   for (let n = 0; n < count; n++) {
     const top = edge + n * (rowH + edge), floor = top + rowH - board;
     g.fillStyle = css('--back');
     g.fillRect(edge, top, inner, rowH);
+    wood(edge, top, inner, rowH);
     const shade = g.createLinearGradient(0, top, 0, top + rowH * .3);
     shade.addColorStop(0, '#0006');
     shade.addColorStop(1, '#0000');
@@ -536,6 +577,7 @@ async function shelfImage(size) {
     g.fillRect(edge, top, inner, rowH * .3);
     g.fillStyle = css('--wood');
     g.fillRect(edge, floor, inner, board);
+    wood(edge, floor, inner, board);
 
     // Đo bề rộng (cm) từng món để thu nhỏ cho vừa một tầng
     const parts = await Promise.all(rows[n].map(async it => {
