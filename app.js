@@ -39,7 +39,7 @@ async function addImage(data) {
   return id;
 }
 function cleanImages() {
-  const used = new Set(state.shelves.flat().flatMap(i => [i.spine, i.cover, i.img]).filter(Boolean));
+  const used = new Set(state.shelves.flat().flatMap(i => [i.spine, i.cover, i.img, i.spineSrc, i.coverSrc]).filter(Boolean));
   const dead = Object.keys(images).filter(k => !used.has(k));
   dead.forEach(k => delete images[k]);
   return tx(['images'], t => dead.forEach(k => t.objectStore('images').delete(k))).catch(fail);
@@ -128,21 +128,50 @@ function loadImage(file) {
     img.src = url;
   });
 }
-function crop(img, { png = false, max = 1000 } = {}) {
+function brighten(canvas, amount) {
+  // Tự tính từng điểm ảnh vì Safari không hỗ trợ ctx.filter
+  if (!amount) return;
+  const g = canvas.getContext('2d'), d = g.getImageData(0, 0, canvas.width, canvas.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { p[i] += amount; p[i + 1] += amount; p[i + 2] += amount; }
+  g.putImageData(d, 0, 0);
+}
+function crop(img, { png = false, max = 1000, edit = null, full = false } = {}) {
   return new Promise(done => {
     const dlg = $('#dlgCrop'), view = $('#cropCanvas'), box = $('#cropBox'), stage = $('#cropStage');
-    let src = document.createElement('canvas'), r;
-    const k = Math.min(1, 2000 / Math.max(img.width, img.height));
-    src.width = img.width * k; src.height = img.height * k;
-    src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
-    const paint = () => Object.assign(box.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+    const PAD = 14;
+    const base = document.createElement('canvas');
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    base.width = Math.round(img.width * k); base.height = Math.round(img.height * k);
+    base.getContext('2d').drawImage(img, 0, 0, base.width, base.height);
+    const whole = full ? { x: 0, y: 0, w: 1, h: 1 } : { x: .05, y: .05, w: .9, h: .9 };
+    let turn = edit?.turn || 0, r;
+    let part = { ...(edit?.box || whole) };   // khung cắt, tính theo tỉ lệ 0..1
+    $('#cTilt').value = edit?.tilt || 0;
+    $('#cBright').value = edit?.bright || 0;
+
+    // Ảnh sau khi xoay và chỉnh nghiêng, ở bề rộng mong muốn
+    function turned(scale) {
+      const side = turn % 2, c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round((side ? base.height : base.width) * scale));
+      c.height = Math.max(1, Math.round((side ? base.width : base.height) * scale));
+      const g = c.getContext('2d');
+      g.translate(c.width / 2, c.height / 2);
+      g.rotate(turn * Math.PI / 2 + $('#cTilt').value * Math.PI / 180);
+      g.drawImage(base, -base.width * scale / 2, -base.height * scale / 2, base.width * scale, base.height * scale);
+      return c;
+    }
+    const paint = () => Object.assign(box.style, { left: r.x + PAD + 'px', top: r.y + PAD + 'px', width: r.w + 'px', height: r.h + 'px' });
     function layout() {
-      const s = Math.min((Math.min(440, innerWidth * .94) - 40) / src.width, innerHeight * .55 / src.height);
-      view.width = Math.round(src.width * s); view.height = Math.round(src.height * s);
-      view.getContext('2d').drawImage(src, 0, 0, view.width, view.height);
-      r = { x: view.width * .05, y: view.height * .05, w: view.width * .9, h: view.height * .9 };
+      const side = turn % 2, w = side ? base.height : base.width, h = side ? base.width : base.height;
+      const s = Math.min((Math.min(440, innerWidth * .94) - 40 - PAD * 2) / w, innerHeight * .42 / h);
+      const c = turned(s);
+      brighten(c, +$('#cBright').value);
+      view.width = c.width; view.height = c.height;
+      view.getContext('2d').drawImage(c, 0, 0);
+      r = { x: part.x * view.width, y: part.y * view.height, w: part.w * view.width, h: part.h * view.height };
       paint();
     }
+    const remember = () => part = { x: r.x / view.width, y: r.y / view.height, w: r.w / view.width, h: r.h / view.height };
     stage.onpointerdown = e => {
       const corner = e.target.dataset.c, move = e.target === box;
       if (!corner && !move) return;
@@ -159,26 +188,33 @@ function crop(img, { png = false, max = 1000 } = {}) {
           r = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
         }
         paint();
+        remember();
       };
       stage.onpointerup = stage.onpointercancel = () => { stage.onpointermove = null; };
     };
     const finish = v => { dlg.close(); done(v); };
+    $('#cTilt').oninput = $('#cBright').oninput = layout;
     $('#cRotate').onclick = () => {
-      const c = document.createElement('canvas');
-      c.width = src.height; c.height = src.width;
-      const g = c.getContext('2d');
-      g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0);
-      src = c; layout();
+      turn = (turn + 1) % 4;
+      part = { x: 1 - part.y - part.h, y: part.x, w: part.h, h: part.w };
+      layout();
     };
     $('#cCancel').onclick = () => finish(null);
     dlg.oncancel = () => done(null);
     $('#cOk').onclick = () => {
-      const s = src.width / view.width, sw = r.w * s, sh = r.h * s;
+      const src = turned(1);
+      const sw = part.w * src.width, sh = part.h * src.height;
       const t = Math.min(1, max / Math.max(sw, sh));
       const out = document.createElement('canvas');
       out.width = Math.max(1, Math.round(sw * t)); out.height = Math.max(1, Math.round(sh * t));
-      out.getContext('2d').drawImage(src, r.x * s, r.y * s, sw, sh, 0, 0, out.width, out.height);
-      finish({ data: png ? out.toDataURL('image/png') : out.toDataURL('image/jpeg', .85), ratio: out.width / out.height });
+      out.getContext('2d').drawImage(src, part.x * src.width, part.y * src.height, sw, sh, 0, 0, out.width, out.height);
+      brighten(out, +$('#cBright').value);
+      finish({
+        data: png ? out.toDataURL('image/png') : out.toDataURL('image/jpeg', .85),
+        ratio: out.width / out.height,
+        edit: { turn, tilt: +$('#cTilt').value, bright: +$('#cBright').value, box: part },
+        source: png ? null : base.toDataURL('image/jpeg', .85)
+      });
     };
     dlg.showModal();
     layout();
@@ -210,15 +246,32 @@ function openBook(it) {
   preview($('#pSpine'), images[it?.spine]);
   preview($('#pCover'), images[it?.cover]);
   $('#rowColor').hidden = !!images[it?.spine];
+  $('#eSpine').hidden = !images[it?.spine];
+  $('#eCover').hidden = !images[it?.cover];
   $('#dlgBook').showModal();
 }
-for (const [inp, label, key] of [['#fSpine', '#pSpine', 'spine'], ['#fCover', '#pCover', 'cover']]) {
-  $(inp).onchange = async e => {
-    const res = await pickAndCrop(e.target, { max: key === 'spine' ? 900 : 1100 });
-    if (!res) return;
+for (const [inp, label, btn, key] of [['#fSpine', '#pSpine', '#eSpine', 'spine'], ['#fCover', '#pCover', '#eCover', 'cover']]) {
+  const max = key === 'spine' ? 900 : 1100;
+  const use = res => {
     draft[key] = res;
     preview($(label), res.data);
+    $(btn).hidden = false;
     if (key === 'spine') $('#rowColor').hidden = true;
+  };
+  $(inp).onchange = async e => {
+    const res = await pickAndCrop(e.target, { max });
+    if (res) use(res);
+  };
+  $(btn).onclick = async () => {
+    // Ảnh vừa chọn trong lần này, hoặc ảnh đã lưu của cuốn sách
+    const d = draft[key];
+    const srcId = d ? d.srcId : editing[key + 'Src'] || editing[key];
+    const source = d ? d.source : images[srcId];
+    const edit = d ? d.edit : editing[key + 'Edit'];
+    try {
+      const res = await crop(await loadImage(await (await fetch(source)).blob()), { max, edit, full: true });
+      if (res) use({ ...res, source, srcId });
+    } catch (e) { alert('Không mở được ảnh để chỉnh. ' + e.message); }
   };
 }
 $('#dlgBook form').onsubmit = async e => {
@@ -231,8 +284,14 @@ $('#dlgBook form').onsubmit = async e => {
     cm: Math.min(33, Math.max(10, +$('#fHeight').value || 21)),
     color: $('#fColor').value
   });
-  if (d.spine) { it.spine = await addImage(d.spine.data); it.ratio = Math.min(.8, d.spine.ratio); }
-  if (d.cover) it.cover = await addImage(d.cover.data);
+  for (const key of ['spine', 'cover']) {
+    const p = d[key];
+    if (!p) continue;
+    it[key] = await addImage(p.data);
+    it[key + 'Src'] = p.srcId || await addImage(p.source);
+    it[key + 'Edit'] = p.edit;
+    if (key === 'spine') it.ratio = Math.min(.8, p.ratio);
+  }
   if (isNew) place(it); else { await save(); await cleanImages(); render(); }
 };
 
@@ -381,6 +440,18 @@ const picture = src => new Promise(ok => {
   i.onerror = () => ok(null);
   i.src = src;
 });
+function shadeBook(g, x, y, w, h) {
+  const across = g.createLinearGradient(x, 0, x + w, 0);
+  [[0, '#0009'], [.08, '#0003'], [.28, '#fff4'], [.45, '#fff0'], [.75, '#0002'], [1, '#000a']].forEach(s => across.addColorStop(...s));
+  g.fillStyle = across;
+  g.fillRect(x, y, w, h);
+  const down = g.createLinearGradient(0, y, 0, y + h);
+  [[0, '#fff5'], [.03, '#0000'], [.9, '#0000'], [1, '#0007']].forEach(s => down.addColorStop(...s));
+  g.fillStyle = down;
+  g.fillRect(x, y, w, h);
+  g.fillStyle = '#e9dfc6';
+  g.fillRect(x + w * .12, y - 7, w * .76, 7);
+}
 async function shelfImage(size) {
   const large = size === 'large';
   const W = 1050, H = large ? 1100 : 490, edge = 24, board = 22;
@@ -442,6 +513,7 @@ async function shelfImage(size) {
         g.fillText(p.it.title, 0, 0);
         g.restore();
       }
+      if (p.it.type === 'book') shadeBook(g, x, y, w, h);
       x += w + (p.it.type === 'book' ? .3 : .95) * u;
     }
   }

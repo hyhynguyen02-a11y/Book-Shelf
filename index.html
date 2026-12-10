@@ -29,8 +29,8 @@
   <label>Tên sách<input id="fTitle" required></label>
   <label>Tác giả<input id="fAuthor"></label>
   <div class="photos">
-    <div><span>Ảnh gáy sách</span><label class="pick" id="pSpine">Chụp / chọn ảnh<input type="file" accept="image/*" id="fSpine"></label></div>
-    <div><span>Ảnh bìa sách</span><label class="pick" id="pCover">Chụp / chọn ảnh<input type="file" accept="image/*" id="fCover"></label></div>
+    <div><span>Ảnh gáy sách</span><label class="pick" id="pSpine">Chụp / chọn ảnh<input type="file" accept="image/*" id="fSpine"></label><button type="button" class="edit" id="eSpine" hidden>Chỉnh ảnh</button></div>
+    <div><span>Ảnh bìa sách</span><label class="pick" id="pCover">Chụp / chọn ảnh<input type="file" accept="image/*" id="fCover"></label><button type="button" class="edit" id="eCover" hidden>Chỉnh ảnh</button></div>
   </div>
   <label>Chiều cao sách (cm)<input id="fHeight" type="number" min="10" max="33" step="0.5" value="21"></label>
   <label id="rowColor">Màu gáy (khi chưa có ảnh)<input id="fColor" type="color" value="#7a2e2e"></label>
@@ -62,6 +62,8 @@
   <h2>Cắt ảnh</h2>
   <p class="small">Kéo khung cho vừa khít. Kéo các góc để đổi cỡ.</p>
   <div id="cropStage"><canvas id="cropCanvas"></canvas><div id="cropBox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
+  <label>Chỉnh nghiêng<input type="range" id="cTilt" min="-15" max="15" step="0.5" value="0"></label>
+  <label>Độ sáng<input type="range" id="cBright" min="-60" max="60" step="2" value="0"></label>
   <menu><button id="cRotate">Xoay 90°</button><button id="cCancel">Huỷ</button><button id="cOk" class="primary">Dùng ảnh</button></menu>
 </dialog>
 
