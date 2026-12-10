@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f2420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Kệ Sách</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Kệ Sách</h1>
+  <input id="search" type="search" placeholder="Tìm tên sách, tác giả…">
+  <nav>
+    <button id="btnBook" class="primary">+ Sách</button>
+    <button id="btnDecor">+ Trang trí</button>
+    <button id="btnArrange">Sắp xếp</button>
+    <button id="btnMore">Khác</button>
+  </nav>
+</header>
+<p id="hint" hidden>Kéo sách hoặc đồ trang trí để đổi chỗ. Chạm vào để sửa hoặc xoá. Bấm “Xong” khi hoàn tất.</p>
+<main id="shelves"></main>
+
+<dialog id="dlgBook"><form method="dialog">
+  <h2 id="bookHeading">Thêm sách</h2>
+  <label>Tên sách<input id="fTitle" required></label>
+  <label>Tác giả<input id="fAuthor"></label>
+  <div class="photos">
+    <div><span>Ảnh gáy sách</span><label class="pick" id="pSpine">Chụp / chọn ảnh<input type="file" accept="image/*" id="fSpine"></label></div>
+    <div><span>Ảnh bìa sách</span><label class="pick" id="pCover">Chụp / chọn ảnh<input type="file" accept="image/*" id="fCover"></label></div>
+  </div>
+  <label>Chiều cao sách (cm)<input id="fHeight" type="number" min="10" max="33" step="0.5" value="21"></label>
+  <label id="rowColor">Màu gáy (khi chưa có ảnh)<input id="fColor" type="color" value="#7a2e2e"></label>
+  <label>Ghi chú<textarea id="fNote" rows="3"></textarea></label>
+  <menu><button type="button" data-close>Huỷ</button><button class="primary" value="ok">Lưu</button></menu>
+</form></dialog>
+
+<dialog id="dlgView">
+  <img id="vCover" alt="Bìa sách">
+  <h2 id="vTitle"></h2><p id="vAuthor"></p><p id="vNote"></p>
+  <menu><button id="vDelete" class="danger">Xoá</button><button id="vEdit">Sửa</button><button data-close class="primary">Đóng</button></menu>
+</dialog>
+
+<dialog id="dlgDecor">
+  <h2>Thêm vật trang trí</h2>
+  <div id="decorList"></div>
+  <label class="pick">Dùng ảnh của tôi<input type="file" accept="image/*" id="fDecor"></label>
+  <p class="small">Mẹo iPhone: trong app Ảnh, nhấn giữ vào đồ vật để tách nền, lưu lại rồi chọn ở đây.</p>
+  <menu><button data-close>Đóng</button></menu>
+</dialog>
+
+<dialog id="dlgItem">
+  <h2>Vật trang trí</h2>
+  <label>Kích thước<input id="dSize" type="range" min="6" max="33" step="0.5"></label>
+  <menu><button id="dDelete" class="danger">Xoá</button><button id="dSave" class="primary">Xong</button></menu>
+</dialog>
+
+<dialog id="dlgCrop">
+  <h2>Cắt ảnh</h2>
+  <p class="small">Kéo khung cho vừa khít. Kéo các góc để đổi cỡ.</p>
+  <div id="cropStage"><canvas id="cropCanvas"></canvas><div id="cropBox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
+  <menu><button id="cRotate">Xoay 90°</button><button id="cCancel">Huỷ</button><button id="cOk" class="primary">Dùng ảnh</button></menu>
+</dialog>
+
+<dialog id="dlgMore">
+  <h2>Khác</h2>
+  <button id="mAddShelf">Thêm một tầng kệ</button>
+  <button id="mDelShelf">Bỏ tầng trống cuối cùng</button>
+  <label>Màu gỗ<select id="mWood"><option value="oak">Gỗ sồi</option><option value="walnut">Gỗ óc chó</option><option value="white">Trắng</option></select></label>
+  <button id="mExport">Sao lưu ra file</button>
+  <label class="pick">Khôi phục từ file<input type="file" accept=".json,application/json" id="mImport"></label>
+  <p class="small">Dữ liệu chỉ nằm trên thiết bị này. Hãy sao lưu thường xuyên. Muốn chuyển sang máy khác: sao lưu ở đây rồi khôi phục ở máy kia.</p>
+  <menu><button data-close>Đóng</button></menu>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

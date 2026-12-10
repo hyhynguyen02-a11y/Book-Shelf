@@ -1,0 +1,22 @@
+KỆ SÁCH - HƯỚNG DẪN
+
+A. DÙNG THỬ NGAY TRÊN MÁY TÍNH
+   Giải nén, bấm đúp index.html (mở bằng Chrome hoặc Edge).
+
+B. CÀI LÊN IPHONE (và cài như app trên máy tính)
+   iPhone cần tải ứng dụng từ một địa chỉ https một lần đầu. Cách miễn phí:
+   1. Tạo tài khoản github.com, tạo repository mới tên ke-sach (Public).
+   2. Bấm "uploading an existing file", kéo TẤT CẢ file trong thư mục này vào, bấm Commit.
+   3. Vào Settings > Pages > Source: "Deploy from a branch", chọn main, / (root), Save.
+   4. Đợi vài phút, địa chỉ sẽ là https://TEN-CUA-BAN.github.io/ke-sach/
+   5. iPhone: mở địa chỉ đó bằng Safari > nút Chia sẻ > "Thêm vào MH chính".
+      Mở app từ biểu tượng một lần khi còn mạng. Sau đó dùng được khi tắt mạng.
+   6. Máy tính: mở địa chỉ đó bằng Chrome/Edge > bấm biểu tượng cài đặt trên thanh địa chỉ.
+
+   Chỉ mã ứng dụng nằm trên GitHub. Sách và ảnh của bạn nằm trên thiết bị, không tải lên đâu cả.
+
+C. LƯU Ý
+   - Máy tính và iPhone KHÔNG tự đồng bộ. Dùng Khác > Sao lưu / Khôi phục để chuyển dữ liệu.
+   - Bản mở bằng index.html và bản cài từ web lưu dữ liệu riêng.
+   - Trên iPhone, hãy thêm sách trong app ở màn hình chính, không phải trong tab Safari.
+   - Xoá app hoặc xoá dữ liệu trình duyệt sẽ mất kệ sách, nên sao lưu thường xuyên.
