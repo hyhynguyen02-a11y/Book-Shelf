@@ -2,7 +2,29 @@
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-const svg = (w, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 100" preserveAspectRatio="xMidYMax meet">${body}</svg>`;
+const DEFS = '<defs><filter id="b3" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur in="SourceAlpha" stdDeviation="3" result="bl"/><feDiffuseLighting in="bl" surfaceScale="5" diffuseConstant="1.15" lighting-color="#fff" result="df"><feDistantLight azimuth="225" elevation="60"/></feDiffuseLighting><feComposite in="df" in2="SourceAlpha" operator="in" result="d2"/><feComposite in="SourceGraphic" in2="d2" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="lit"/><feSpecularLighting in="bl" surfaceScale="5" specularConstant=".7" specularExponent="24" lighting-color="#fff" result="sp"><fePointLight x="-25" y="-35" z="80"/></feSpecularLighting><feComposite in="sp" in2="SourceAlpha" operator="in" result="hl"/><feComposite in="lit" in2="hl" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/></filter></defs>';
+const svg = (w, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 100" preserveAspectRatio="xMidYMax meet">${DEFS}<g filter="url(#b3)">${body}</g></svg>`;
+// Sách nằm ngang: các cuốn liền nhau xếp chồng lên
+function stackInfo(items) {
+  const out = []; let run = null;
+  for (const it of items) {
+    if (it && it.type === 'book' && it.flat) {
+      const k = run ? run.n : 0, off = [0, .5, -.4, .3, -.3][k % 5], t = it.cm * (it.ratio || .16);
+      out.push(run ? { ml: -run.w - .3 + off - run.off, lift: run.lift } : { ml: 0, lift: 0 });
+      run = { w: it.cm, off, lift: (run ? run.lift : 0) + t, n: k + 1 };
+    } else { out.push({ ml: 0, lift: 0 }); run = null; }
+  }
+  return out;
+}
+function applyStacks() {
+  document.querySelectorAll('.shelf').forEach(row => {
+    const els = [...row.children], info = stackInfo(els.map(e => find(e.dataset.id)));
+    els.forEach((e, i) => {
+      e.style.marginLeft = info[i].ml ? `calc(var(--u)*${info[i].ml.toFixed(2)})` : '';
+      e.style.marginBottom = info[i].lift ? `calc(var(--u)*${info[i].lift.toFixed(2)})` : '';
+    });
+  });
+}
 const DECOR = {
   plant:  { name: 'Chậu cây', w: 70, cm: 18, body: '<path d="M35 62C10 55 5 30 12 22c15 5 25 20 23 40z" fill="#4f8a4a"/><path d="M35 62C60 55 66 32 60 20 45 25 34 42 35 62z" fill="#68a85a"/><path d="M35 62C25 40 28 12 36 2c10 12 12 38-1 60z" fill="#3d7340"/><path d="M15 60h40l-6 40H21z" fill="#c2653d"/><path d="M13 58h44v9H13z" fill="#d8784c"/>' },
   vase:   { name: 'Bình hoa', w: 60, cm: 20, body: '<path d="M30 52V18M30 52L14 28M30 52l16-28" stroke="#4f7a44" stroke-width="2" fill="none"/><circle cx="30" cy="14" r="9" fill="#e8798f"/><circle cx="13" cy="25" r="8" fill="#f2c14e"/><circle cx="47" cy="22" r="8" fill="#fff3e6"/><path d="M23 48h14v10c18 10 16 34 2 42H21C7 92 5 68 23 58z" fill="#3f6f8f"/>' },
@@ -15,7 +37,7 @@ const DECOR = {
 };
 
 /* ---------- Lưu trữ (IndexedDB): bố cục và ảnh để riêng ---------- */
-let db, state = { shelves: [[], [], []], wood: 'oak' }, images = {};
+let db, state = { shelves: [[], [], []], wood: 'oak', width: 143, tier: 34 }, images = {}, openIds = new Set();
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 function openDB() {
   const r = indexedDB.open('ke-sach', 1);
@@ -52,17 +74,17 @@ const grain = (() => {
   let seed = 7;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const knots = [[170, 55], [520, 135]];
-  for (let i = 0; i < 95; i++) {
+  for (let i = 0; i < 80; i++) {
     const y = rnd() * H, amp = 1 + rnd() * 3, waves = 1 + (rnd() * 3 | 0), phase = rnd() * 7, light = rnd() < .28;
-    g.strokeStyle = light ? `rgba(255,228,185,${.06 + rnd() * .16})` : `rgba(45,20,4,${.07 + rnd() * .27})`;
-    g.lineWidth = .5 + rnd() * (rnd() < .1 ? 5 : 1.6);
+    g.strokeStyle = light ? `rgba(255,236,205,${.03 + rnd() * .08})` : `rgba(45,20,4,${.025 + rnd() * .075})`;
+    g.lineWidth = .4 + rnd() * (rnd() < .08 ? 2.6 : 1.2);
     for (const shift of [-H, 0, H]) {   // vẽ lặp để ghép liền mép trên và dưới
       g.beginPath();
       for (let x = 0; x <= W; x += 6) {
         let py = y + shift + amp * Math.sin(x / W * Math.PI * 2 * waves + phase);
         for (const [kx, ky] of knots) {   // vân uốn quanh mắt gỗ
           const dy = py - ky;
-          py += (dy < 0 ? -1 : 1) * 9 * Math.exp(-(((x - kx) / 38) ** 2) - (dy / 20) ** 2);
+          py += (dy < 0 ? -1 : 1) * 6 * Math.exp(-(((x - kx) / 38) ** 2) - (dy / 20) ** 2);
         }
         x ? g.lineTo(x, py) : g.moveTo(x, py);
       }
@@ -71,13 +93,13 @@ const grain = (() => {
   }
   for (const [x, y] of knots) {
     for (let r = 4; r > 0; r--) {
-      g.strokeStyle = 'rgba(45,20,4,.28)';
+      g.strokeStyle = 'rgba(45,20,4,.09)';
       g.lineWidth = 1.2;
       g.beginPath();
       g.ellipse(x, y, r * 4, r * 1.7, 0, 0, Math.PI * 2);
       g.stroke();
     }
-    g.fillStyle = 'rgba(45,20,4,.45)';
+    g.fillStyle = 'rgba(45,20,4,.18)';
     g.beginPath();
     g.ellipse(x, y, 5, 2.5, 0, 0, Math.PI * 2);
     g.fill();
@@ -85,6 +107,49 @@ const grain = (() => {
   return c;
 })();
 document.documentElement.style.setProperty('--grain', `url(${grain.toDataURL()})`);
+
+/* ---------- Màu gỗ và giao diện ---------- */
+const WOODS = { oak: ['Gỗ sồi', '#b9864f'], walnut: ['Óc chó', '#6b4630'], white: ['Trắng', '#f3efe8'], maple: ['Gỗ thích', '#d9b98c'], birch: ['Bạch dương', '#e6d3b3'], cherry: ['Anh đào', '#9a4a32'], ebony: ['Mun', '#3b322c'], gray: ['Xám', '#8d8f91'], sage: ['Xanh rêu', '#7f9370'], navy: ['Xanh navy', '#3f5671'], rose: ['Hồng phấn', '#d9a8a0'] };
+const currentHex = () => state.wood === 'custom' ? (state.woodColor || '#b9864f') : (WOODS[state.wood] || WOODS.oak)[1];
+function toHsl(hex) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0;
+  if (d) { s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; }
+  return [h, s, l];
+}
+const hsl = (h, s, l) => `hsl(${Math.round(h)}, ${Math.round(Math.max(0, Math.min(1, s)) * 100)}%, ${Math.round(Math.max(0, Math.min(1, l)) * 100)}%)`;
+function tierCm() {
+  const tallest = Math.max(0, ...state.shelves.flat().map(i => i.type === 'divider' || i.flat ? 0 : i.cm || 0));
+  return Math.max(state.tier, Math.ceil(tallest) + 1);
+}
+function applyTheme() {
+  const [h, s0, l] = toHsl(currentHex()), s = Math.min(s0, .75), set = (k, v) => document.documentElement.style.setProperty(k, v);
+  const light = l > .7, bgL = l * .92;
+  set('--wood', hsl(h, s, l));
+  set('--edge', hsl(h, s, light ? l - .14 : l * .72));
+  set('--back', hsl(h, s, Math.max(.07, light ? l - .1 : l * .55)));
+  set('--bg', hsl(h, s * .85, bgL));
+  set('--page-ink', bgL < .56 ? '#fff' : '#2b211c');
+  set('--hdr', hsl(h, s * .6, Math.min(.2, l * .4)));
+  set('--accent', hsl(h, Math.min(.65, Math.max(s, .4)), .36));
+  set('--paper', hsl(h, s * .5, .96));
+  set('--ink', hsl(h, .3, .15));
+  set('--line', hsl(h, s * .3, .72));
+  set('--mute', hsl(h, .15, .4));
+  set('--sh', tierCm());
+  set('--sw', state.width);
+  document.querySelector('meta[name=theme-color]').content = hsl(h, s * .6, Math.min(.2, l * .4));
+  syncMore();
+}
+function syncMore() {
+  $('#mWidth').value = state.width; $('#mTier').value = state.tier;
+  $('#wVal').textContent = state.width + ' cm';
+  const eff = tierCm();
+  $('#tVal').textContent = state.tier + ' cm' + (eff > state.tier ? ` (đang nâng lên ${eff} cm cho vừa sách cao nhất)` : '');
+  $('#mWoodCustom').value = currentHex();
+  document.querySelectorAll('#woodList button').forEach(b => b.classList.toggle('on', b.dataset.wood === state.wood));
+}
 
 /* ---------- Vẽ kệ ---------- */
 const find = id => state.shelves.flat().find(i => i.id === id);
@@ -94,12 +159,12 @@ function textColor(hex) {
 }
 function itemEl(it) {
   const el = document.createElement('div');
-  el.className = 'item ' + (it.type === 'book' ? 'book' : 'decor');
+  el.className = 'item ' + (it.type === 'book' ? 'book' + (it.flat ? ' flat' : '') : it.type === 'divider' ? 'divider' : 'decor');
   el.dataset.id = it.id;
-  el.style.setProperty('--cm', it.cm);
+  el.style.setProperty('--cm', it.cm || 1.6);
   el.tabIndex = 0;
   el.setAttribute('role', 'button');
-  el.setAttribute('aria-label', it.title || 'Vật trang trí');
+  el.setAttribute('aria-label', it.title || (it.type === 'divider' ? 'Ngăn chia' : 'Vật trang trí'));
   if (it.type === 'book') {
     el.title = it.title;
     el.style.setProperty('--r', it.ratio || .16);
@@ -111,6 +176,9 @@ function itemEl(it) {
       s.style.color = textColor(it.color);
       el.append(s);
     }
+    if (openIds.has(it.id) && !it.flat) reopen(el, it);
+  } else if (it.type === 'divider') {
+    /* chỉ là tấm gỗ đứng */
   } else if (it.kind === 'photo') {
     el.append(Object.assign(new Image(), { src: images[it.img] || '', alt: '' }));
   } else if (DECOR[it.kind]) {
@@ -121,14 +189,15 @@ function itemEl(it) {
   return el;
 }
 function render() {
-  document.body.dataset.wood = state.wood;
-  $('#mWood').value = state.wood;
+  for (const id of [...openIds]) if (!find(id)) openIds.delete(id);
+  applyTheme();
   $('#shelves').replaceChildren(...state.shelves.flatMap(row => {
     const s = document.createElement('section');
     s.className = 'shelf';
     s.append(...row.map(itemEl));
     return [s, Object.assign(document.createElement('div'), { className: 'board' })];
   }));
+  applyStacks();
   applySearch();
 }
 const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
@@ -292,6 +361,7 @@ function openBook(it) {
   $('#fTitle').value = it?.title || '';
   $('#fAuthor').value = it?.author || '';
   $('#fNote').value = it?.note || '';
+  $('#fFlat').checked = !!it?.flat;
   $('#fHeight').value = it?.cm || 21;
   $('#fColor').value = it?.color || '#' + ['7a2e2e', '2f4b6e', '3f6244', 'b07a2a', '5b3f6b'][Math.random() * 5 | 0];
   preview($('#pSpine'), images[it?.spine]);
@@ -338,24 +408,32 @@ $('#dlgBook form').onsubmit = async e => {
     author: $('#fAuthor').value.trim(),
     note: $('#fNote').value.trim(),
     cm: Math.min(33, Math.max(10, +$('#fHeight').value || 21)),
-    color: $('#fColor').value
+    color: $('#fColor').value,
+    flat: $('#fFlat').checked
   });
+  if (it.flat) openIds.delete(it.id);
   for (const key of ['spine', 'cover']) {
     const p = d[key];
     if (!p) continue;
     it[key] = await addImage(p.data);
     it[key + 'Src'] = p.srcId || await addImage(p.source);
     it[key + 'Edit'] = p.edit;
+    if (key === 'cover') it.coverRatio = p.ratio;
   }
   it.ratio = +$('#fThick').value / it.cm;
   if (isNew) place(it); else { await save(); await cleanImages(); render(); }
 };
 
 let current;
+const fmt = n => String(Math.round(n * 10) / 10).replace('.', ',');
 function openItem(id) {
   current = find(id);
   if (current.type !== 'book') {
-    $('#dSize').value = current.cm;
+    const div = current.type === 'divider';
+    $('#itemHeading').textContent = div ? 'Ngăn chia' : 'Vật trang trí';
+    $('#sizeLabel').textContent = div ? 'Độ dày' : 'Kích thước';
+    Object.assign($('#dSize'), div ? { min: .8, max: 5, step: .2 } : { min: 6, max: 33, step: .5 });
+    $('#dSize').value = current.cm || 1.6;
     $('#dlgItem').showModal();
     return;
   }
@@ -364,9 +442,12 @@ function openItem(id) {
   if (pic) $('#vCover').src = pic;
   $('#vTitle').textContent = current.title;
   $('#vAuthor').textContent = current.author;
+  $('#vInfo').textContent = `Cao ${fmt(current.cm)} cm · Dày ${fmt(current.cm * (current.ratio || .16))} cm`;
   $('#vNote').textContent = current.note;
+  $('#vFold').hidden = !openIds.has(current.id);
   $('#dlgView').showModal();
 }
+$('#vFold').onclick = () => { $('#dlgView').close(); const el = document.querySelector(`[data-id="${current.id}"]`); if (el) closeBook(el); };
 $('#vEdit').onclick = () => { $('#dlgView').close(); openBook(current); };
 $('#vDelete').onclick = () => { if (confirm(`Xoá “${current.title}”?`)) { $('#dlgView').close(); removeItem(current.id); } };
 $('#dDelete').onclick = () => { $('#dlgItem').close(); removeItem(current.id); };
@@ -378,6 +459,12 @@ for (const [kind, d] of Object.entries(DECOR)) {
   b.innerHTML = svg(d.w, d.body) + `<span>${d.name}</span>`;
   b.onclick = () => { $('#dlgDecor').close(); place({ id: uid(), type: 'decor', kind, cm: d.cm }); };
   $('#decorList').append(b);
+}
+{
+  const b = document.createElement('button');
+  b.innerHTML = svg(70, '<rect x="27" y="4" width="16" height="96" rx="2" fill="#b9864f"/>') + '<span>Ngăn chia</span>';
+  b.onclick = () => { $('#dlgDecor').close(); place({ id: uid(), type: 'divider', cm: 1.6 }); };
+  $('#decorList').prepend(b);
 }
 $('#fDecor').onchange = async e => {
   const res = await pickAndCrop(e.target, { png: true, max: 600 });
@@ -400,7 +487,7 @@ $('#shelves').addEventListener('pointerdown', e => {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
       ghost = el.cloneNode(true);
       ghost.classList.add('ghost');
-      Object.assign(ghost.style, { width: box.width + 'px', height: box.height + 'px' });
+      Object.assign(ghost.style, { width: box.width + 'px', height: box.height + 'px', margin: '0' });
       document.body.append(ghost);
       el.classList.add('dragging');
     }
@@ -429,7 +516,7 @@ $('#shelves').addEventListener('pointerdown', e => {
     ghost.remove();
     el.classList.remove('dragging');
     state.shelves = [...document.querySelectorAll('.shelf')].map(r => [...r.children].map(c => find(c.dataset.id)));
-    save();
+    save(); applyStacks();
     justDragged = true;
     setTimeout(() => justDragged = false, 50);
   };
@@ -437,20 +524,7 @@ $('#shelves').addEventListener('pointerdown', e => {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 });
-function closeBook(el) {
-  const front = el.querySelector('.front');
-  el.classList.remove('open');
-  if (!front) return;
-  front.classList.add('out');
-  setTimeout(() => front.remove(), 300);
-}
-async function toggleBook(el) {
-  if (el.classList.contains('open')) return closeBook(el);
-  if (el.dataset.busy) return;
-  el.dataset.busy = 1;
-  const it = find(el.dataset.id);
-  const img = images[it.cover] && await picture(images[it.cover]);
-  delete el.dataset.busy;
+function buildFront(el, it, img, ratio) {
   el.querySelector('.front')?.remove();
   const front = document.createElement('div');
   front.className = 'front';
@@ -465,16 +539,46 @@ async function toggleBook(el) {
     plain.append(t, a);
     front.append(plain);
   }
-  el.style.setProperty('--cr', img ? img.width / img.height : .68);
+  front.append(Object.assign(document.createElement('button'), { className: 'x', type: 'button', textContent: '×', title: 'Gấp bìa lại' }));
+  el.style.setProperty('--cr', ratio);
   el.append(front);
+  return front;
+}
+function reopen(el, it) {   // vẽ lại sách đang mở bìa sau khi kệ được dựng lại
+  const src = images[it.cover];
+  buildFront(el, it, src ? Object.assign(new Image(), { src }) : null, it.coverRatio || .68).classList.add('instant');
   el.classList.add('open');
+  if (src && !it.coverRatio) picture(src).then(i => i && el.style.setProperty('--cr', i.width / i.height));
+}
+function closeBook(el) {
+  openIds.delete(el.dataset.id);
+  const front = el.querySelector('.front');
+  el.classList.remove('open');
+  if (!front) return;
+  front.classList.add('out');
+  setTimeout(() => front.remove(), 300);
+}
+async function toggleBook(el) {
+  if (el.classList.contains('open')) return closeBook(el);
+  if (el.dataset.busy) return;
+  el.dataset.busy = 1;
+  const it = find(el.dataset.id);
+  const img = images[it.cover] && await picture(images[it.cover]);
+  delete el.dataset.busy;
+  buildFront(el, it, img, img ? img.width / img.height : .68);
+  el.classList.add('open');
+  openIds.add(it.id);
   setTimeout(() => el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }), 460);
 }
 function activate(el) {
-  if (el.classList.contains('book') && !document.body.classList.contains('arrange')) toggleBook(el);
-  else openItem(el.dataset.id);
+  const it = find(el.dataset.id);
+  if (it.type === 'book' && !it.flat && !document.body.classList.contains('arrange')) {
+    if (el.classList.contains('open')) openItem(it.id); else toggleBook(el);   // bìa đang mở: bấm để xem chi tiết / sửa
+  } else openItem(it.id);
 }
 $('#shelves').onclick = e => {
+  const x = e.target.closest('.x');
+  if (x) return closeBook(x.closest('.item'));
   const el = e.target.closest('.item');
   if (!el || justDragged) return;
   activate(el);
@@ -498,7 +602,18 @@ $('#mDelShelf').onclick = () => {
   if (i < 0 || state.shelves.length === 1) return alert('Không có tầng trống để bỏ.');
   state.shelves.splice(i, 1); save(); render(); $('#dlgMore').close();
 };
-$('#mWood').onchange = e => { state.wood = e.target.value; save(); render(); };
+for (const [id, [name, hex]] of Object.entries(WOODS)) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.wood = id;
+  b.innerHTML = `<i style="background-color:${hex}"></i><span>${name}</span>`;
+  b.onclick = () => { state.wood = id; save(); applyTheme(); };
+  $('#woodList').append(b);
+}
+$('#mWoodCustom').oninput = e => { state.wood = 'custom'; state.woodColor = e.target.value; applyTheme(); };
+$('#mWoodCustom').onchange = save;
+$('#mWidth').oninput = e => { state.width = +e.target.value; applyTheme(); };
+$('#mTier').oninput = e => { state.tier = +e.target.value; applyTheme(); };
+$('#mWidth').onchange = $('#mTier').onchange = save;
 $('#mExport').onclick = async () => {
   const name = `ke-sach-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([JSON.stringify({ app: 'ke-sach', state, images })], name, { type: 'application/json' });
@@ -519,12 +634,15 @@ $('#mImport').onchange = async e => {
     if (d.app !== 'ke-sach' || !Array.isArray(d.state?.shelves) || !d.state.shelves.every(Array.isArray)) throw new Error('Đây không phải file sao lưu Kệ Sách.');
     const pics = Object.entries(d.images || {}).filter(([, v]) => typeof v === 'string' && v.startsWith('data:image/'));
     if (!confirm('Thay toàn bộ kệ hiện tại bằng bản sao lưu này?')) return;
+    const ns = Object.assign({ width: 143, tier: 34, wood: 'oak' }, d.state);
+    ns.shelves = ns.shelves.map(r => r.filter(Boolean));
     await tx(['state', 'images'], t => {
       t.objectStore('images').clear();
       pics.forEach(([k, v]) => t.objectStore('images').put(v, k));
-      t.objectStore('state').put(d.state, 'main');
+      t.objectStore('state').put(ns, 'main');
     });
-    state = d.state;
+    state = ns;
+    openIds.clear();
     images = Object.fromEntries(pics);
     render();
     $('#dlgMore').close();
@@ -550,88 +668,148 @@ function shadeBook(g, x, y, w, h) {
   g.fillStyle = '#e9dfc6';
   g.fillRect(x + w * .12, y - 7, w * .76, 7);
 }
-async function shelfImage(size) {
-  const large = size === 'large';
-  const W = 1050, H = large ? 1100 : 490, edge = 24, board = 22;
-  const used = state.shelves.filter(r => r.length);
-  const count = large ? 3 : 1;
-  const rows = Array.from({ length: count }, (_, i) => used[i] || []);
+function board(g, x, y, w, h, wood) {
+  g.fillStyle = wood; g.fillRect(x, y, w, h);
+  g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(x, y, w, h);
+  const sh = g.createLinearGradient(x, 0, x + w, 0);
+  [[0, '#0004'], [.3, '#fff2'], [.7, '#0000'], [1, '#0003']].forEach(a => sh.addColorStop(...a));
+  g.fillStyle = sh; g.fillRect(x, y, w, h);
+}
+function coverText(g, it, x, y, w, h) {
+  g.fillStyle = it.color; g.fillRect(x, y, w, h);
+  g.fillStyle = textColor(it.color); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fs = Math.max(11, w * .1); g.font = `700 ${fs}px Georgia, serif`;
+  const lines = []; let cur = '';
+  for (const word of it.title.split(/\s+/)) { const t = cur ? cur + ' ' + word : word; if (cur && g.measureText(t).width > w * .8) { lines.push(cur); cur = word; } else cur = t; }
+  lines.push(cur);
+  const top = y + h / 2 - (lines.length * fs * 1.25) / 2;
+  lines.forEach((ln, i) => g.fillText(ln, x + w / 2, top + (i + .5) * fs * 1.25));
+  if (it.author) { g.font = `${fs * .75}px Georgia, serif`; g.fillText(it.author, x + w / 2, top + lines.length * fs * 1.25 + fs); }
+}
+async function shelfImage({ from, count, format }) {
+  const edge = 24, bd = 22, tier = tierCm(), opened = new Set(openIds);
+  let W = 1050, H, rowH;
+  if (format === 'auto') {
+    const ppc = Math.min(24, (W - edge * 2) / state.width);
+    W = Math.round(ppc * state.width + edge * 2);
+    rowH = tier * ppc + bd + 12;
+    H = Math.round(rowH * count + edge * (count + 1));
+  } else {
+    H = format === 'square' ? 1050 : 490;
+    rowH = (H - edge * (count + 1)) / count;
+  }
+  const rows = Array.from({ length: count }, (_, i) => state.shelves[from + i] || []);
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
-  const g = c.getContext('2d');
+  const g = c.getContext('2d'), inner = W - edge * 2;
   const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
-  g.fillStyle = css('--edge');
-  g.fillRect(0, 0, W, H);
-  const rowH = (H - edge * (count + 1)) / count, inner = W - edge * 2;
-  const wood = (x, y, w, h) => { g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(x, y, w, h); };
-  wood(0, 0, W, H);
-
+  const WOOD = css('--wood');
+  board(g, 0, 0, W, H, css('--edge'));
   for (let n = 0; n < count; n++) {
-    const top = edge + n * (rowH + edge), floor = top + rowH - board;
-    g.fillStyle = css('--back');
-    g.fillRect(edge, top, inner, rowH);
-    wood(edge, top, inner, rowH);
+    const top = edge + n * (rowH + edge), floor = top + rowH - bd;
+    board(g, edge, top, inner, rowH, css('--back'));
     const shade = g.createLinearGradient(0, top, 0, top + rowH * .3);
-    shade.addColorStop(0, '#0006');
-    shade.addColorStop(1, '#0000');
-    g.fillStyle = shade;
-    g.fillRect(edge, top, inner, rowH * .3);
-    g.fillStyle = css('--wood');
-    g.fillRect(edge, floor, inner, board);
-    wood(edge, floor, inner, board);
-
-    // Đo bề rộng (cm) từng món để thu nhỏ cho vừa một tầng
-    const parts = await Promise.all(rows[n].map(async it => {
-      if (it.type === 'book') return { it, w: Math.max(2.4, it.cm * (it.ratio || .16)), img: images[it.spine] && await picture(images[it.spine]) };
+    shade.addColorStop(0, '#0006'); shade.addColorStop(1, '#0000');
+    g.fillStyle = shade; g.fillRect(edge, top, inner, rowH * .3);
+    board(g, edge, floor, inner, bd, WOOD);
+    const info = stackInfo(rows[n]);
+    const parts = await Promise.all(rows[n].map(async (it, i) => {
+      if (it.type === 'divider') return { it, w: it.cm || 1.6, pre: 0, gap: .25 };
+      if (it.type === 'book' && it.flat) {
+        const st = info[i];
+        return { it, flat: true, img: images[it.spine] && await picture(images[it.spine]), w: it.cm, h: it.cm * (it.ratio || .16), pre: st.ml, lift: st.lift, gap: .3 };
+      }
+      if (it.type === 'book') {
+        if (opened.has(it.id)) {
+          const cov = images[it.cover] && await picture(images[it.cover]);
+          return { it, cov, open: true, w: it.cm * (cov ? cov.width / cov.height : it.coverRatio || .68), pre: .86, gap: 1.16 };
+        }
+        return { it, w: Math.max(2.4, it.cm * (it.ratio || .16)), img: images[it.spine] && await picture(images[it.spine]), pre: 0, gap: .3 };
+      }
       if (it.kind === 'photo') {
         const img = images[it.img] && await picture(images[it.img]);
-        return { it, img, w: img ? it.cm * img.width / img.height : 0 };
+        return { it, img, w: img ? it.cm * img.width / img.height : 0, pre: .65, gap: .95 };
       }
       const d = DECOR[it.kind];
-      if (!d) return { it, w: 0 };
+      if (!d) return { it, w: 0, pre: 0, gap: 0 };
       const src = svg(d.w, d.body).replace('<svg ', `<svg width="${d.w * 6}" height="600" `);
-      return { it, w: it.cm * d.w / 100, img: await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)) };
+      return { it, w: it.cm * d.w / 100, img: await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)), pre: .65, gap: .95 };
     }));
-    const gap = p => p.it.type === 'book' ? .3 : 1.6;
-    const total = parts.reduce((a, p) => a + p.w + gap(p), 0);
-    const u = Math.min((rowH - board - 12) / 34, (inner - 32) / (total || 1));
+    const total = parts.reduce((a, p) => a + p.w + p.pre + p.gap, 0);
+    const u = Math.min((rowH - bd - 12) / tier, (inner - 32) / (total || 1));
     let x = edge + 16;
     for (const p of parts) {
-      const w = p.w * u, h = p.it.cm * u, y = floor - h;
-      if (p.it.type !== 'book') x += .65 * u;
-      if (p.img) g.drawImage(p.img, x, y, w, h);
-      else if (p.it.type === 'book') {
-        g.fillStyle = p.it.color;
-        g.fillRect(x, y, w, h);
-        g.save();
-        g.beginPath();
-        g.rect(x, y + 6, w, h - 12);
-        g.clip();
-        g.translate(x + w / 2, y + h / 2);
-        g.rotate(Math.PI / 2);
-        g.fillStyle = textColor(p.it.color);
-        g.font = `600 ${Math.min(w * .6, 30)}px Georgia, serif`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(p.it.title, 0, 0);
-        g.restore();
+      x += p.pre * u;
+      const it = p.it, w = p.w * u;
+      if (it.type === 'divider') {
+        board(g, x, top, w, floor - top, WOOD);
+        g.fillStyle = '#0003'; g.fillRect(x + w, top, 4, floor - top);
+      } else {
+        const h = (p.h || it.cm) * u, y = floor - (p.lift || 0) * u - h;
+        if (p.flat) {
+          if (p.img) { g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-Math.PI / 2); g.drawImage(p.img, -h / 2, -w / 2, h, w); g.restore(); }
+          else {
+            g.fillStyle = it.color; g.fillRect(x, y, w, h);
+            g.fillStyle = textColor(it.color); g.font = `600 ${Math.min(h * .55, 26)}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.title, x + w / 2, y + h / 2, w * .9);
+          }
+          const v = g.createLinearGradient(0, y, 0, y + h);
+          [[0, '#fff6'], [.25, '#0000'], [.7, '#0000'], [1, '#0008']].forEach(a => v.addColorStop(...a));
+          g.fillStyle = v; g.fillRect(x, y, w, h);
+          g.fillStyle = '#e9dfc6'; g.fillRect(x + w, y + h * .1, 6, h * .8);
+          g.fillStyle = '#0005'; g.fillRect(x, y + h, w, 3);
+        } else if (p.open) {
+          g.save(); g.shadowColor = '#000a'; g.shadowBlur = 14; g.shadowOffsetX = 5;
+          if (p.cov) g.drawImage(p.cov, x, y, w, h); else coverText(g, it, x, y, w, h);
+          g.restore();
+          const sh = g.createLinearGradient(x, 0, x + w, 0);
+          [[0, '#0007'], [.04, '#fff4'], [.07, '#0003'], [.14, '#0000'], [.9, '#0000'], [1, '#0003']].forEach(a => sh.addColorStop(...a));
+          g.fillStyle = sh; g.fillRect(x, y, w, h);
+        } else if (p.img && it.type !== 'book') {   // vật trang trí 3D: bóng chạm sàn và bóng đổ
+          g.save(); g.translate(x + w / 2, floor - 2); g.scale(1, .13);
+          const r = g.createRadialGradient(0, 0, 1, 0, 0, w * .62);
+          r.addColorStop(0, '#000b'); r.addColorStop(1, '#0000');
+          g.fillStyle = r; g.fillRect(-w, -w, w * 2, w * 2); g.restore();
+          g.save(); g.shadowColor = '#0008'; g.shadowBlur = 12; g.shadowOffsetX = 6; g.drawImage(p.img, x, y, w, h); g.restore();
+        } else if (p.img) g.drawImage(p.img, x, y, w, h);
+        else if (it.type === 'book') {
+          g.fillStyle = it.color; g.fillRect(x, y, w, h);
+          g.save(); g.beginPath(); g.rect(x, y + 6, w, h - 12); g.clip();
+          g.translate(x + w / 2, y + h / 2); g.rotate(Math.PI / 2);
+          g.fillStyle = textColor(it.color); g.font = `600 ${Math.min(w * .6, 30)}px Georgia, serif`;
+          g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.title, 0, 0);
+          g.restore();
+        }
+        if (it.type === 'book' && !p.open && !p.flat) shadeBook(g, x, y, w, h);
       }
-      if (p.it.type === 'book') shadeBook(g, x, y, w, h);
-      x += w + (p.it.type === 'book' ? .3 : .95) * u;
+      x += w + p.gap * u;
     }
   }
   return c;
 }
-let shotFile;
+let shotFile, shotToken = 0;
+function fillCount(want) {
+  const max = state.shelves.length - (+$('#sFrom').value) + 1, c = $('#sCount');
+  c.replaceChildren(...Array.from({ length: max }, (_, i) => new Option(`${i + 1} tầng`, i + 1)));
+  c.value = Math.min(want, max);
+}
+function fillShotOptions() {
+  const T = state.shelves.length, f = $('#sFrom'), keep = Math.min(+f.value || 1, T);
+  f.replaceChildren(...Array.from({ length: T }, (_, i) => new Option('Tầng ' + (i + 1), i + 1)));
+  f.value = keep;
+  fillCount(+$('#sCount').value || Math.min(3, T));
+}
 async function showShot() {
+  const my = ++shotToken;
   $('#sSave').disabled = true;
-  const c = await shelfImage($('#sSize').value);
+  const c = await shelfImage({ from: +$('#sFrom').value - 1, count: +$('#sCount').value, format: $('#sFormat').value });
+  if (my !== shotToken) return;
   $('#sImg').src = c.toDataURL('image/png');
   const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
   shotFile = new File([blob], 'ke-sach.png', { type: 'image/png' });
   $('#sSave').disabled = false;
 }
-$('#mShot').onclick = () => { $('#dlgMore').close(); $('#dlgShot').showModal(); showShot(); };
-$('#sSize').onchange = showShot;
+$('#mShot').onclick = () => { $('#dlgMore').close(); fillShotOptions(); $('#dlgShot').showModal(); showShot(); };
+$('#sFrom').onchange = () => { fillCount(+$('#sCount').value); showShot(); };
+$('#sCount').onchange = $('#sFormat').onchange = showShot;
 $('#sSave').onclick = async () => {
   if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [shotFile] })) {
     try { await navigator.share({ files: [shotFile] }); } catch (e) { /* người dùng huỷ */ }
@@ -651,7 +829,7 @@ $('#sSave').onclick = async () => {
       req(t.objectStore('images').getAllKeys()),
       req(t.objectStore('images').getAll())
     ]);
-    if (s) state = s;
+    if (s) state = Object.assign({ width: 143, tier: 34 }, s);
     keys.forEach((k, i) => images[k] = vals[i]);
   } catch (e) { alert('Trình duyệt không cho lưu dữ liệu. Đừng dùng chế độ ẩn danh.'); }
   render();

@@ -35,18 +35,19 @@
   <label>Chiều cao sách (cm)<input id="fHeight" type="number" min="10" max="33" step="0.5" value="21"></label>
   <label>Độ dày gáy: <b id="thickVal"></b><input id="fThick" type="range" min="1" max="14" step="0.2"></label>
   <label id="rowColor">Màu gáy (khi chưa có ảnh)<input id="fColor" type="color" value="#7a2e2e"></label>
+  <label><input type="checkbox" id="fFlat" style="display:inline;width:auto;margin:0 6px 0 0">Sách nằm ngang (xếp chồng)</label>
   <label>Ghi chú<textarea id="fNote" rows="3"></textarea></label>
   <menu><button type="button" data-close>Huỷ</button><button class="primary" value="ok">Lưu</button></menu>
 </form></dialog>
 
 <dialog id="dlgView">
   <img id="vCover" alt="Bìa sách">
-  <h2 id="vTitle"></h2><p id="vAuthor"></p><p id="vNote"></p>
-  <menu><button id="vDelete" class="danger">Xoá</button><button id="vEdit">Sửa</button><button data-close class="primary">Đóng</button></menu>
+  <h2 id="vTitle"></h2><p id="vAuthor"></p><p id="vInfo" class="small"></p><p id="vNote"></p>
+  <menu><button id="vFold">Gấp bìa lại</button><button id="vDelete" class="danger">Xoá</button><button id="vEdit">Sửa</button><button data-close class="primary">Đóng</button></menu>
 </dialog>
 
 <dialog id="dlgDecor">
-  <h2>Thêm vật trang trí</h2>
+  <h2>Thêm trang trí / ngăn chia</h2>
   <div id="decorList"></div>
   <label class="pick">Dùng ảnh của tôi<input type="file" accept="image/*" id="fDecor"></label>
   <p class="small">Mẹo iPhone: trong app Ảnh, nhấn giữ vào đồ vật để tách nền, lưu lại rồi chọn ở đây.</p>
@@ -54,8 +55,8 @@
 </dialog>
 
 <dialog id="dlgItem">
-  <h2>Vật trang trí</h2>
-  <label>Kích thước<input id="dSize" type="range" min="6" max="33" step="0.5"></label>
+  <h2 id="itemHeading">Vật trang trí</h2>
+  <label><span id="sizeLabel">Kích thước</span><input id="dSize" type="range" min="6" max="33" step="0.5"></label>
   <menu><button id="dDelete" class="danger">Xoá</button><button id="dSave" class="primary">Xong</button></menu>
 </dialog>
 
@@ -72,7 +73,10 @@
   <h2>Khác</h2>
   <button id="mAddShelf">Thêm một tầng kệ</button>
   <button id="mDelShelf">Bỏ tầng trống cuối cùng</button>
-  <label>Màu gỗ<select id="mWood"><option value="oak">Gỗ sồi</option><option value="walnut">Gỗ óc chó</option><option value="white">Trắng</option></select></label>
+  <span>Màu gỗ</span><div id="woodList"></div>
+  <label>Hoặc tự chọn màu<input type="color" id="mWoodCustom" value="#b9864f"></label>
+  <label>Chiều rộng kệ: <b id="wVal"></b><input id="mWidth" type="range" min="40" max="200" step="1"></label>
+  <label>Chiều cao mỗi tầng: <b id="tVal"></b><input id="mTier" type="range" min="24" max="60" step="1"></label>
   <button id="mShot">Lưu ảnh kệ sách (làm widget)</button>
   <button id="mExport">Sao lưu ra file</button>
   <label class="pick">Khôi phục từ file<input type="file" accept=".json,application/json" id="mImport"></label>
@@ -81,7 +85,9 @@
 </dialog>
 <dialog id="dlgShot">
   <h2>Ảnh kệ sách</h2>
-  <label>Cỡ widget<select id="sSize"><option value="large">Lớn (vuông, tối đa 3 tầng)</option><option value="medium">Vừa (ngang, 1 tầng)</option></select></label>
+  <div class="two"><label>Từ tầng<select id="sFrom"></select></label><label>Số tầng<select id="sCount"></select></label></div>
+  <label>Khổ ảnh<select id="sFormat"><option value="auto">Theo kệ (tự co theo số tầng)</option><option value="square">Vuông (widget lớn)</option><option value="wide">Ngang (widget vừa)</option></select></label>
+  <p class="small">Sách đang mở bìa trên kệ sẽ được chụp đúng như vậy.</p>
   <img id="sImg" alt="Ảnh kệ sách">
   <menu><button data-close>Đóng</button><button id="sSave" class="primary">Lưu ảnh</button></menu>
 </dialog>
