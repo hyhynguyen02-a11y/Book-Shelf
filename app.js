@@ -139,6 +139,9 @@ function applyTheme() {
   set('--mute', hsl(h, .15, .4));
   set('--sh', tierCm());
   set('--sw', state.width);
+  document.body.classList.toggle('night', !!state.night);
+  $('#btnNight').textContent = state.night ? '☀️' : '🌙';
+  requestAnimationFrame(updateLights);
   document.querySelector('meta[name=theme-color]').content = hsl(h, s * .6, Math.min(.2, l * .4));
   syncMore();
 }
@@ -165,6 +168,7 @@ function itemEl(it) {
   el.tabIndex = 0;
   el.setAttribute('role', 'button');
   el.setAttribute('aria-label', it.title || (it.type === 'divider' ? 'Ngăn chia' : 'Vật trang trí'));
+  if (it.status) el.dataset.status = it.status;
   if (it.type === 'book') {
     el.title = it.title;
     el.style.setProperty('--r', it.ratio || .16);
@@ -361,6 +365,7 @@ function openBook(it) {
   $('#fTitle').value = it?.title || '';
   $('#fAuthor').value = it?.author || '';
   $('#fNote').value = it?.note || '';
+  $('#fStatus').value = it?.status || '';
   $('#fFlat').checked = !!it?.flat;
   $('#fHeight').value = it?.cm || 21;
   $('#fColor').value = it?.color || '#' + ['7a2e2e', '2f4b6e', '3f6244', 'b07a2a', '5b3f6b'][Math.random() * 5 | 0];
@@ -409,7 +414,8 @@ $('#dlgBook form').onsubmit = async e => {
     note: $('#fNote').value.trim(),
     cm: Math.min(33, Math.max(10, +$('#fHeight').value || 21)),
     color: $('#fColor').value,
-    flat: $('#fFlat').checked
+    flat: $('#fFlat').checked,
+    status: $('#fStatus').value
   });
   if (it.flat) openIds.delete(it.id);
   for (const key of ['spine', 'cover']) {
@@ -445,6 +451,7 @@ function openItem(id) {
   $('#vInfo').textContent = `Cao ${fmt(current.cm)} cm · Dày ${fmt(current.cm * (current.ratio || .16))} cm`;
   $('#vNote').textContent = current.note;
   $('#vFold').hidden = !openIds.has(current.id);
+  showStatus();
   $('#dlgView').showModal();
 }
 $('#vFold').onclick = () => { $('#dlgView').close(); const el = document.querySelector(`[data-id="${current.id}"]`); if (el) closeBook(el); };
@@ -516,7 +523,7 @@ $('#shelves').addEventListener('pointerdown', e => {
     ghost.remove();
     el.classList.remove('dragging');
     state.shelves = [...document.querySelectorAll('.shelf')].map(r => [...r.children].map(c => find(c.dataset.id)));
-    save(); applyStacks();
+    save(); applyStacks(); updateLights();
     justDragged = true;
     setTimeout(() => justDragged = false, 50);
   };
@@ -649,6 +656,71 @@ $('#mImport').onchange = async e => {
   } catch (err) { alert('Không khôi phục được: ' + err.message); }
 };
 
+/* ---------- Trạng thái đọc ---------- */
+function showStatus() {
+  document.querySelectorAll('#vStatus button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === (current.status || '')));
+}
+function setStatus(it, status) { it.status = status; save(); render(); }
+document.querySelectorAll('#vStatus button').forEach(b => b.onclick = () => { setStatus(current, b.dataset.s); showStatus(); });
+
+/* ---------- Hôm nay đọc gì? ---------- */
+let picked;
+function endPick() { $('#pick').hidden = true; }
+function pickBook() {
+  const unread = state.shelves.flat().filter(i => i.type === 'book' && !i.status);
+  if (!unread.length) return alert('Không còn cuốn nào “Chưa đọc”. Hãy thêm sách, hoặc đổi trạng thái một cuốn.');
+  if (document.body.classList.contains('arrange')) $('#btnArrange').click();
+  $('#search').value = '';
+  applySearch();
+  const pool = unread.length > 1 ? unread.filter(i => i !== picked) : unread;
+  const previous = picked && document.querySelector(`.item[data-id="${picked.id}"]`);
+  previous?.classList.remove('picked');
+  if (previous?.classList.contains('open')) closeBook(previous);
+  picked = pool[Math.random() * pool.length | 0];
+  const el = document.querySelector(`.item[data-id="${picked.id}"]`);
+  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+  el.classList.add('picked');
+  setTimeout(() => el.classList.remove('picked'), 1600);
+  if (!picked.flat && !el.classList.contains('open')) setTimeout(() => toggleBook(el), 650);
+  $('#pickTitle').textContent = picked.title + (picked.author ? ' · ' + picked.author : '');
+  $('#pick').hidden = false;
+}
+$('#btnPick').onclick = $('#pickAgain').onclick = pickBook;
+$('#pickClose').onclick = endPick;
+$('#pickRead').onclick = () => { if (find(picked.id)) setStatus(picked, 'reading'); endPick(); };
+
+/* ---------- Chế độ ban đêm ---------- */
+// Vị trí nguồn sáng tính theo tỉ lệ chiều cao của món đồ
+const LIGHTS = { lamp: { y: .3, r: 1.7 }, candle: { y: .18, r: 1.9, flame: true } };
+function updateLights() {
+  const main = $('#shelves');
+  main.querySelectorAll('.glow,.flame').forEach(n => n.remove());
+  if (!state.night) return;
+  const base = main.getBoundingClientRect();
+  main.querySelectorAll('.item.decor').forEach(el => {
+    const light = LIGHTS[find(el.dataset.id)?.kind];
+    if (!light) return;
+    const r = el.getBoundingClientRect(), row = el.parentElement.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height * light.y;
+    if (x < row.left || x > row.right) return;   // đang bị cuộn khuất
+    const spot = (cls, size) => {
+      const n = document.createElement('i');
+      n.className = cls + (light.flame ? ' flicker' : '');
+      Object.assign(n.style, { left: x - base.left + 'px', top: y - base.top + 'px', width: size + 'px', height: size + 'px' });
+      main.append(n);
+    };
+    spot('glow', r.height * light.r * 2);
+    if (light.flame) spot('flame', r.height * .3);
+  });
+}
+$('#shelves').addEventListener('scroll', updateLights, true);
+$('#shelves').addEventListener('transitionend', updateLights);
+addEventListener('resize', updateLights);
+$('#btnNight').onclick = () => {
+  state.night = !state.night;
+  save(); applyTheme();
+};
+
 /* ---------- Khoá phóng to / thu nhỏ ---------- */
 for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'])   // Safari bỏ qua user-scalable=no
   document.addEventListener(type, e => e.preventDefault(), { passive: false });
@@ -679,6 +751,29 @@ function castShadow(g, color, x, y, w, h, u) {
   g.shadowColor = '#0009'; g.shadowBlur = u * 1.9; g.shadowOffsetX = u * 1.2; g.shadowOffsetY = -u * .4;
   g.fillStyle = color; g.fillRect(x, y, w, h);
   g.restore();
+}
+function drawStatus(g, it, x, y, w, h) {
+  if (it.status === 'reading') {
+    g.save();
+    g.shadowColor = '#0008'; g.shadowBlur = 5; g.shadowOffsetY = 2;
+    g.fillStyle = '#d32f2f';
+    g.beginPath();
+    if (it.flat) {
+      const t = h * .4, l = w * .2, top = y + h / 2 - t / 2;
+      g.moveTo(x, top); g.lineTo(x + l, top); g.lineTo(x + l * .78, top + t / 2); g.lineTo(x + l, top + t); g.lineTo(x, top + t);
+    } else {
+      const t = w * .34, l = h * .2, left = x + w * .56;
+      g.moveTo(left, y); g.lineTo(left + t, y); g.lineTo(left + t, y + l); g.lineTo(left + t / 2, y + l * .8); g.lineTo(left, y + l);
+    }
+    g.fill();
+    g.restore();
+  } else if (it.status === 'done') {
+    const r = Math.min(w, h) * .22, cx = it.flat ? x + w - r * 1.6 : x + w / 2, cy = it.flat ? y + h / 2 : y + h - r * 1.5;
+    g.fillStyle = '#e2b33c';
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#3a2706'; g.lineWidth = r * .28;
+    g.beginPath(); g.moveTo(cx - r * .5, cy); g.lineTo(cx - r * .1, cy + r * .4); g.lineTo(cx + r * .52, cy - r * .35); g.stroke();
+  }
 }
 function board(g, x, y, w, h, wood) {
   g.fillStyle = wood; g.fillRect(x, y, w, h);
@@ -745,7 +840,16 @@ async function shelfImage({ from, count, format }) {
   // Một tỉ lệ cho mọi tầng, để sách các tầng to bằng nhau và không tầng nào bị tràn
   const u = Math.min((rowH - bd - 12) / tier, ...measured.map(ps => (inner - 32) / (ps.reduce((a, p) => a + p.w + p.pre + p.gap, 0) || 1)));
   board(g, 0, 0, W, H, css('--edge'));
+  const night = !!state.night;
+  const fadeDown = (x, y, w, h, stops) => {
+    const l = g.createLinearGradient(0, y, 0, y + h);
+    stops.forEach(a => l.addColorStop(...a));
+    g.fillStyle = l;
+    g.fillRect(x, y, w, h);
+  };
+  if (night) { g.fillStyle = '#000a'; g.fillRect(0, 0, W, H); }
   // Ảnh làm widget: bo góc lòng kệ chạy song song với góc bo của widget
+  const lamps = [];
   g.save();
   if (format !== 'auto' && g.roundRect) {
     g.beginPath();
@@ -758,7 +862,21 @@ async function shelfImage({ from, count, format }) {
     const shade = g.createLinearGradient(0, top, 0, top + rowH * .3);
     shade.addColorStop(0, '#000a'); shade.addColorStop(1, '#0000');
     g.fillStyle = shade; g.fillRect(edge, top, inner, rowH * .3);
+    if (night) {   // ánh đèn trên lưng tủ
+      g.save();
+      g.beginPath(); g.rect(edge, top, inner, floor - top); g.clip();
+      g.translate(edge + inner / 2, top);
+      g.scale(inner * .72, (floor - top) * .95);
+      const lit = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      [[0, 'rgba(255,184,92,.62)'], [.45, 'rgba(255,138,44,.3)'], [1, 'rgba(255,112,24,0)']].forEach(a => lit.addColorStop(...a));
+      g.fillStyle = lit; g.fillRect(-1, 0, 2, 1.1);
+      g.restore();
+    }
     board(g, edge, floor, inner, bd, WOOD);
+    if (night) {
+      fadeDown(edge, floor, inner, bd, [[0, '#0006'], [1, '#000a']]);
+      fadeDown(edge, floor, inner, bd * .25, [[0, '#ffb45e77'], [1, '#ffb45e00']]);
+    }
     const parts = measured[n];
     let x = edge + 16;
     for (const p of parts) {
@@ -766,6 +884,10 @@ async function shelfImage({ from, count, format }) {
       const it = p.it, w = p.w * u;
       if (it.type === 'divider') {
         board(g, x, top, w, floor - top, WOOD);
+        if (night) {
+          fadeDown(x, top, w, floor - top, [[0, '#0007'], [1, '#0007']]);
+          fadeDown(x, top, w, (floor - top) * .4, [[0, '#ff9c4440'], [1, '#ff9c4400']]);
+        }
         g.fillStyle = '#0003'; g.fillRect(x + w, top, 4, floor - top);
       } else {
         const h = (p.h || it.cm) * u, y = floor - (p.lift || 0) * u - h;
@@ -803,11 +925,31 @@ async function shelfImage({ from, count, format }) {
           g.restore();
         }
         if (it.type === 'book' && !p.open && !p.flat) shadeBook(g, x, y, w, h);
+        if (it.type === 'book' && !p.open) drawStatus(g, it, x, y, w, h);
+        if (night && it.type === 'book') {   // đèn rọi vào đầu sách
+          fadeDown(x, y, w, h, [[0, 'rgba(255,164,76,.3)'], [.3, 'rgba(255,138,50,.07)'], [.55, 'rgba(255,138,50,0)'], [1, '#0006']]);
+        }
+        if (LIGHTS[it.kind]) lamps.push({ x: x + w / 2, y: y + h * LIGHTS[it.kind].y, r: h * LIGHTS[it.kind].r });
       }
       x += w + p.gap * u;
     }
+    if (night) {   // dải LED
+      fadeDown(edge, top, inner, 30, [[0, '#ffa04499'], [1, '#ff8c2c00']]);
+      g.fillStyle = '#ffd592'; g.fillRect(edge, top, inner, 4);
+    }
   }
   g.restore();
+  if (night) {   // ánh nến và đèn bàn
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    for (const l of lamps) {
+      const glow = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+      [[0, 'rgba(255,190,90,.45)'], [.4, 'rgba(255,150,55,.18)'], [1, 'rgba(255,120,30,0)']].forEach(a => glow.addColorStop(...a));
+      g.fillStyle = glow;
+      g.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+    }
+    g.restore();
+  }
   return c;
 }
 let shotFile, shotToken = 0;

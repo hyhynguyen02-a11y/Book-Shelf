@@ -80,3 +80,42 @@ dialog input[type=range]{padding:0;border:0;background:none;accent-color:var(--a
 html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* chữ trong ô nhập từ 16px trở lên để iPhone không tự phóng to khi chạm */
 input,textarea,select,dialog label:not(.pick)>input{font-size:16px}
+/* trạng thái đọc */
+.book[data-status=reading]::before{content:"";position:absolute;z-index:1;top:0;left:56%;width:34%;height:20%;background:#d32f2f;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);pointer-events:none}
+.book[data-status=done]::before{content:"✓";position:absolute;z-index:1;bottom:4px;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#e2b33c;color:#3a2706;font:700 9px/11px system-ui;text-align:center;pointer-events:none}
+.book.flat[data-status=reading]::before{top:30%;left:0;width:20%;height:40%;clip-path:polygon(0 0,100% 0,78% 50%,100% 100%,0 100%)}
+.book.flat[data-status=done]::before{bottom:auto;top:50%;left:auto;right:6px;transform:translateY(-50%)}
+.book.open::before{display:none}
+#vStatus{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#vStatus button{padding:8px 2px;font-size:14px}
+#vStatus button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+/* hôm nay đọc gì */
+#btnPick,#btnNight{padding:6px 9px;font-size:18px;line-height:1.3}
+header #search{min-width:100px;width:100px}
+.item.picked{animation:pickme .55s ease 2}
+@keyframes pickme{50%{transform:translateY(-14px)}}
+#pick{position:fixed;z-index:8;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:430px;margin:auto;padding:12px;border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 8px 28px #0008}
+#pick p{margin:0 0 8px}
+#pick div{display:flex;gap:6px;justify-content:flex-end}
+/* ban đêm */
+header{z-index:7}
+main{position:relative}
+body.night{--bg:#17131c;--page-ink:#eee}
+body.night header{filter:brightness(.75)}
+body.night main{overflow:hidden}
+/* hệ tủ có đèn: khung tối, mỗi tầng một dải LED hắt từ trên xuống */
+body.night main{background:linear-gradient(#000a,#000a),var(--grain) 0 0/360px 90px,var(--edge);box-shadow:inset 0 0 0 1px #ffb85a22,0 0 34px #ff9a3022,0 10px 24px #000a}
+body.night .shelf{background:radial-gradient(120% 75% at 50% 0,rgba(255,184,92,.62),rgba(255,138,44,.3) 45%,rgba(255,112,24,0) 100%),linear-gradient(90deg,#0009,#0000 9%,#0000 91%,#0009),linear-gradient(0deg,#0007,#0000 45%),var(--grain) 40px 25px/480px 120px,var(--back);box-shadow:inset 0 2px 0 #ffd592,inset 0 5px 5px #ffac4e99,inset 0 18px 22px -4px #ff8c2c66}
+body.night .board{background:linear-gradient(#ffb45e77,#0000 22%),linear-gradient(#0006,#000a),var(--grain) 90px 0/360px 90px,var(--wood)}
+body.night .divider{background:linear-gradient(#ff9c4440,#0000 40%),linear-gradient(#0007,#0007),var(--grain) 0 0/360px 90px,var(--wood)}
+body.night .book:not(.open),body.night .front{filter:brightness(.9) saturate(1.05)}
+body.night .book::after{background:linear-gradient(rgba(255,164,76,.3),rgba(255,138,50,.07) 30%,#0000 55%,#0006),linear-gradient(90deg,#0007,#0001 11%,#ffffff1c 32%,#0000 58%,#0002 82%,#0008)}
+body.night .decor{filter:brightness(.92) sepia(.15) drop-shadow(5px 2px 5px #000a)}
+.glow,.flame{position:absolute;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;mix-blend-mode:screen}
+.glow{z-index:5;background:radial-gradient(closest-side,rgba(255,190,90,.45),rgba(255,150,55,.18) 40%,rgba(255,120,30,0))}
+.flame{z-index:6;background:radial-gradient(closest-side,#fff6c8,rgba(255,170,40,.7) 45%,rgba(255,120,0,0))}
+.glow.flicker{animation:flicker 2.3s ease-in-out infinite}
+.flame.flicker{animation:flame .9s ease-in-out infinite}
+@keyframes flicker{20%{opacity:.82}45%{opacity:1}60%{opacity:.74}80%{opacity:.94}}
+@keyframes flame{30%{transform:translate(-48%,-54%) scale(1.12,1.25)}65%{transform:translate(-52%,-48%) scale(.9)}}
+@media(prefers-reduced-motion:reduce){.item.picked,.glow.flicker,.flame.flicker{animation:none}}

@@ -13,7 +13,9 @@
 <body>
 <header>
   <h1>Kệ Sách</h1>
-  <input id="search" type="search" placeholder="Tìm tên sách, tác giả…">
+  <input id="search" type="search" placeholder="Tìm sách…">
+  <button id="btnPick" title="Hôm nay đọc gì?" aria-label="Hôm nay đọc gì?">🎲</button>
+  <button id="btnNight" title="Chế độ ban đêm" aria-label="Chế độ ban đêm">🌙</button>
   <nav>
     <button id="btnBook" class="primary">+ Sách</button>
     <button id="btnDecor">+ Trang trí</button>
@@ -36,6 +38,7 @@
   <label>Độ dày gáy: <b id="thickVal"></b><input id="fThick" type="range" min="1" max="14" step="0.2"></label>
   <label id="rowColor">Màu gáy (khi chưa có ảnh)<input id="fColor" type="color" value="#7a2e2e"></label>
   <label><input type="checkbox" id="fFlat" style="display:inline;width:auto;margin:0 6px 0 0">Sách nằm ngang (xếp chồng)</label>
+  <label>Trạng thái đọc<select id="fStatus"><option value="">Chưa đọc</option><option value="reading">Đang đọc</option><option value="done">Đã đọc</option></select></label>
   <label>Ghi chú<textarea id="fNote" rows="3"></textarea></label>
   <menu><button type="button" data-close>Huỷ</button><button class="primary" value="ok">Lưu</button></menu>
 </form></dialog>
@@ -43,6 +46,7 @@
 <dialog id="dlgView">
   <img id="vCover" alt="Bìa sách">
   <h2 id="vTitle"></h2><p id="vAuthor"></p><p id="vInfo" class="small"></p><p id="vNote"></p>
+  <div id="vStatus" role="group" aria-label="Trạng thái đọc"><button type="button" data-s="">Chưa đọc</button><button type="button" data-s="reading">Đang đọc</button><button type="button" data-s="done">Đã đọc</button></div>
   <menu><button id="vFold">Gấp bìa lại</button><button id="vDelete" class="danger">Xoá</button><button id="vEdit">Sửa</button><button data-close class="primary">Đóng</button></menu>
 </dialog>
 
@@ -91,6 +95,10 @@
   <img id="sImg" alt="Ảnh kệ sách">
   <menu><button data-close>Đóng</button><button id="sSave" class="primary">Lưu ảnh</button></menu>
 </dialog>
+<div id="pick" role="status" hidden>
+  <p>Hôm nay đọc: <b id="pickTitle"></b></p>
+  <div><button id="pickRead" class="primary">Đọc cuốn này</button><button id="pickAgain">Cuốn khác</button><button id="pickClose" aria-label="Đóng">×</button></div>
+</div>
 <script src="app.js"></script>
 </body>
 </html>
