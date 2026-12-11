@@ -649,6 +649,13 @@ $('#mImport').onchange = async e => {
   } catch (err) { alert('Không khôi phục được: ' + err.message); }
 };
 
+/* ---------- Khoá phóng to / thu nhỏ ---------- */
+for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'])   // Safari bỏ qua user-scalable=no
+  document.addEventListener(type, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault(); });
+
 /* ---------- Xuất ảnh kệ sách ---------- */
 const picture = src => new Promise(ok => {
   const i = new Image();
@@ -658,15 +665,20 @@ const picture = src => new Promise(ok => {
 });
 function shadeBook(g, x, y, w, h) {
   const across = g.createLinearGradient(x, 0, x + w, 0);
-  [[0, '#0009'], [.08, '#0003'], [.28, '#fff4'], [.45, '#fff0'], [.75, '#0002'], [1, '#000a']].forEach(s => across.addColorStop(...s));
+  [[0, '#0003'], [.1, '#0000'], [.34, '#ffffff17'], [.62, '#0000'], [.85, '#0000'], [1, '#0003']].forEach(a => across.addColorStop(...a));
   g.fillStyle = across;
   g.fillRect(x, y, w, h);
   const down = g.createLinearGradient(0, y, 0, y + h);
-  [[0, '#fff5'], [.03, '#0000'], [.9, '#0000'], [1, '#0007']].forEach(s => down.addColorStop(...s));
+  [[0, '#fff2'], [.012, '#0000'], [.93, '#0000'], [1, '#0002']].forEach(a => down.addColorStop(...a));
   g.fillStyle = down;
   g.fillRect(x, y, w, h);
-  g.fillStyle = '#e9dfc6';
-  g.fillRect(x + w * .12, y - 7, w * .76, 7);
+}
+// Bóng đổ mềm phía sau sách
+function castShadow(g, color, x, y, w, h) {
+  g.save();
+  g.shadowColor = '#0007'; g.shadowBlur = 9; g.shadowOffsetX = 4;
+  g.fillStyle = color; g.fillRect(x, y, w, h);
+  g.restore();
 }
 function board(g, x, y, w, h, wood) {
   g.fillStyle = wood; g.fillRect(x, y, w, h);
@@ -745,6 +757,7 @@ async function shelfImage({ from, count, format }) {
         g.fillStyle = '#0003'; g.fillRect(x + w, top, 4, floor - top);
       } else {
         const h = (p.h || it.cm) * u, y = floor - (p.lift || 0) * u - h;
+        if (it.type === 'book' && !p.open) castShadow(g, it.color, x, y, w, h);
         if (p.flat) {
           if (p.img) { g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-Math.PI / 2); g.drawImage(p.img, -h / 2, -w / 2, h, w); g.restore(); }
           else {
@@ -752,16 +765,15 @@ async function shelfImage({ from, count, format }) {
             g.fillStyle = textColor(it.color); g.font = `600 ${Math.min(h * .55, 26)}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.title, x + w / 2, y + h / 2, w * .9);
           }
           const v = g.createLinearGradient(0, y, 0, y + h);
-          [[0, '#fff6'], [.25, '#0000'], [.7, '#0000'], [1, '#0008']].forEach(a => v.addColorStop(...a));
+          [[0, '#ffffff22'], [.3, '#0000'], [.75, '#0000'], [1, '#0003']].forEach(a => v.addColorStop(...a));
           g.fillStyle = v; g.fillRect(x, y, w, h);
-          g.fillStyle = '#e9dfc6'; g.fillRect(x + w, y + h * .1, 6, h * .8);
           g.fillStyle = '#0005'; g.fillRect(x, y + h, w, 3);
         } else if (p.open) {
-          g.save(); g.shadowColor = '#000a'; g.shadowBlur = 14; g.shadowOffsetX = 5;
+          g.save(); g.shadowColor = '#0007'; g.shadowBlur = 12; g.shadowOffsetX = 4;
           if (p.cov) g.drawImage(p.cov, x, y, w, h); else coverText(g, it, x, y, w, h);
           g.restore();
           const sh = g.createLinearGradient(x, 0, x + w, 0);
-          [[0, '#0007'], [.04, '#fff4'], [.07, '#0003'], [.14, '#0000'], [.9, '#0000'], [1, '#0003']].forEach(a => sh.addColorStop(...a));
+          [[0, '#0003'], [.04, '#ffffff22'], [.06, '#0002'], [.11, '#0000'], [.94, '#0000'], [1, '#0001']].forEach(a => sh.addColorStop(...a));
           g.fillStyle = sh; g.fillRect(x, y, w, h);
         } else if (p.img && it.type !== 'book') {   // vật trang trí 3D: bóng chạm sàn và bóng đổ
           g.save(); g.translate(x + w / 2, floor - 2); g.scale(1, .13);
