@@ -13,19 +13,19 @@ button,.pick{cursor:pointer}
 .danger{color:#a11}
 #hint{margin:10px 14px 0;font-size:14px}
 main{max-width:calc(var(--sw)*var(--u));margin:16px auto 40px;padding:12px 12px 0;background:var(--grain) 0 0/360px 90px,var(--edge);border-radius:10px;box-shadow:inset 0 0 0 1px #0003,0 8px 20px #0003}
-.shelf{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;overflow-y:hidden;height:calc(var(--sh)*var(--u) - 12px);padding:0 10px;background:linear-gradient(0deg,#0004,#0000 12%),linear-gradient(#0006,#0000 35%),linear-gradient(90deg,#0004,#0000 7%,#0000 93%,#0004),var(--grain) 40px 25px/480px 120px,var(--back);box-shadow:inset 0 -3px 4px #0004}
+.shelf{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;overflow-y:hidden;height:calc(var(--sh)*var(--u) - 12px);padding:0 10px;background:linear-gradient(0deg,#0007,#0000 14%),linear-gradient(#000a,#0000 40%),linear-gradient(90deg,#0007,#0000 9%,#0000 91%,#0007),var(--grain) 40px 25px/480px 120px,var(--back);box-shadow:inset 0 -3px 4px #0004}
 .board{height:16px;margin-bottom:12px;background:linear-gradient(#fff5,#0000 35%,#0004),var(--grain) 90px 0/360px 90px,var(--wood);box-shadow:0 6px 10px #0006}
 .item{flex:none;height:calc(var(--cm)*var(--u));position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;scroll-margin-top:120px}
 .item img,.item svg{display:block;height:100%;width:100%;pointer-events:none}
-.book{width:calc(var(--cm)*var(--r)*var(--u));min-width:14px;border-radius:1px;box-shadow:1px 0 1px #0005,4px 0 6px -2px #0006}
+.book{width:calc(var(--cm)*var(--r)*var(--u));min-width:14px;border-radius:1px;box-shadow:1px 0 2px #000b,8px -3px 11px -1px #000c}
 .book img{object-fit:fill;border-radius:inherit}
-.book::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(#fff2,#0000 2px,#0000 93%,#0002),linear-gradient(90deg,#0003,#0000 10%,#ffffff17 34%,#0000 62%,#0000 85%,#0003);box-shadow:inset 0 0 0 .5px #0003}
+.book::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(#fff3,#0000 2px,#0000 86%,#0005),linear-gradient(90deg,#0007,#0001 11%,#ffffff1c 32%,#0000 58%,#0002 82%,#0008);box-shadow:inset 0 0 0 .5px #0006}
 .book span{display:flex;width:100%;height:100%;align-items:center;justify-content:center;writing-mode:vertical-rl;font:600 12px/1 Georgia,serif;overflow:hidden;white-space:nowrap;padding:8px 0;border-radius:inherit}
 .book{transition:width .45s ease,margin .45s ease}
 .book.open{width:calc(var(--u)*var(--cm)*var(--cr));margin:0 6px;z-index:2}
 .book.open>img,.book.open>span{visibility:hidden}
 .book.open::after{display:none}
-.front{position:absolute;inset:0;transform-origin:left center;animation:turnin .45s ease both;border-radius:1px;overflow:hidden;box-shadow:1px 0 1px #0005,5px 0 9px -2px #0006}
+.front{position:absolute;inset:0;transform-origin:left center;animation:turnin .45s ease both;border-radius:1px;overflow:hidden;box-shadow:1px 0 2px #000b,9px -3px 14px -1px #000c}
 .front.instant{animation:none}
 .front.out{animation:turnout .3s ease both;pointer-events:none}
 .item .front img{width:100%;height:100%;object-fit:cover}
@@ -40,7 +40,7 @@ main{max-width:calc(var(--sw)*var(--u));margin:16px auto 40px;padding:12px 12px 
 .decor img{width:auto}
 .book.flat{width:calc(var(--cm)*var(--u));height:calc(var(--cm)*var(--r)*var(--u))}
 .book.flat>img,.book.flat>span{position:absolute;left:50%;top:50%;width:calc(var(--cm)*var(--r)*var(--u));height:calc(var(--cm)*var(--u));transform:translate(-50%,-50%) rotate(-90deg)}
-.book.flat::after{background:linear-gradient(#ffffff22,#0000 30%,#0000 75%,#0003),linear-gradient(90deg,#0003,#0000 5%,#0000 95%,#0003)}
+.book.flat::after{background:linear-gradient(#ffffff26,#0000 30%,#0001 65%,#0006),linear-gradient(90deg,#0006,#0000 7%,#0000 93%,#0006)}
 .divider{width:calc(var(--u)*var(--cm));height:auto;align-self:stretch;margin:0 1px;background:linear-gradient(90deg,#0004,#fff2 30%,#0000 70%,#0003),var(--grain) 0 0/360px 90px,var(--wood);box-shadow:3px 0 6px #0006}
 .divider::before{content:"";position:absolute;inset:0 -9px}
 .item.dim{opacity:.18}

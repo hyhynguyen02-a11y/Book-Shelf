@@ -665,18 +665,18 @@ const picture = src => new Promise(ok => {
 });
 function shadeBook(g, x, y, w, h) {
   const across = g.createLinearGradient(x, 0, x + w, 0);
-  [[0, '#0003'], [.1, '#0000'], [.34, '#ffffff17'], [.62, '#0000'], [.85, '#0000'], [1, '#0003']].forEach(a => across.addColorStop(...a));
+  [[0, '#0007'], [.11, '#0001'], [.32, '#ffffff1c'], [.58, '#0000'], [.82, '#0002'], [1, '#0008']].forEach(a => across.addColorStop(...a));
   g.fillStyle = across;
   g.fillRect(x, y, w, h);
   const down = g.createLinearGradient(0, y, 0, y + h);
-  [[0, '#fff2'], [.012, '#0000'], [.93, '#0000'], [1, '#0002']].forEach(a => down.addColorStop(...a));
+  [[0, '#fff3'], [.012, '#0000'], [.86, '#0000'], [1, '#0005']].forEach(a => down.addColorStop(...a));
   g.fillStyle = down;
   g.fillRect(x, y, w, h);
 }
 // Bóng đổ mềm phía sau sách
-function castShadow(g, color, x, y, w, h) {
+function castShadow(g, color, x, y, w, h, u) {
   g.save();
-  g.shadowColor = '#0007'; g.shadowBlur = 9; g.shadowOffsetX = 4;
+  g.shadowColor = '#000d'; g.shadowBlur = u * 1.9; g.shadowOffsetX = u * 1.2; g.shadowOffsetY = -u * .4;
   g.fillStyle = color; g.fillRect(x, y, w, h);
   g.restore();
 }
@@ -699,7 +699,8 @@ function coverText(g, it, x, y, w, h) {
   if (it.author) { g.font = `${fs * .75}px Georgia, serif`; g.fillText(it.author, x + w / 2, top + lines.length * fs * 1.25 + fs); }
 }
 async function shelfImage({ from, count, format }) {
-  const edge = 24, bd = 22, tier = tierCm(), opened = new Set(openIds);
+  // Widget iPhone: lớn 338×354, vừa 338×158. Viền dày hơn để góc bo không cắt mất sách.
+  const edge = format === 'auto' ? 24 : 40, bd = 22, tier = tierCm(), opened = new Set(openIds);
   let W = 1050, H, rowH;
   if (format === 'auto') {
     const ppc = Math.min(24, (W - edge * 2) / state.width);
@@ -707,7 +708,7 @@ async function shelfImage({ from, count, format }) {
     rowH = tier * ppc + bd + 12;
     H = Math.round(rowH * count + edge * (count + 1));
   } else {
-    H = format === 'square' ? 1050 : 490;
+    H = format === 'square' ? 1100 : 490;
     rowH = (H - edge * (count + 1)) / count;
   }
   const rows = Array.from({ length: count }, (_, i) => state.shelves[from + i] || []);
@@ -715,16 +716,9 @@ async function shelfImage({ from, count, format }) {
   const g = c.getContext('2d'), inner = W - edge * 2;
   const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
   const WOOD = css('--wood');
-  board(g, 0, 0, W, H, css('--edge'));
-  for (let n = 0; n < count; n++) {
-    const top = edge + n * (rowH + edge), floor = top + rowH - bd;
-    board(g, edge, top, inner, rowH, css('--back'));
-    const shade = g.createLinearGradient(0, top, 0, top + rowH * .3);
-    shade.addColorStop(0, '#0006'); shade.addColorStop(1, '#0000');
-    g.fillStyle = shade; g.fillRect(edge, top, inner, rowH * .3);
-    board(g, edge, floor, inner, bd, WOOD);
-    const info = stackInfo(rows[n]);
-    const parts = await Promise.all(rows[n].map(async (it, i) => {
+  const measured = await Promise.all(rows.map(async row => {
+    const info = stackInfo(row);
+    const parts = await Promise.all(row.map(async (it, i) => {
       if (it.type === 'divider') return { it, w: it.cm || 1.6, pre: 0, gap: .25 };
       if (it.type === 'book' && it.flat) {
         const st = info[i];
@@ -746,8 +740,19 @@ async function shelfImage({ from, count, format }) {
       const src = svg(d.w, d.body).replace('<svg ', `<svg width="${d.w * 6}" height="600" `);
       return { it, w: it.cm * d.w / 100, img: await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)), pre: .65, gap: .95 };
     }));
-    const total = parts.reduce((a, p) => a + p.w + p.pre + p.gap, 0);
-    const u = Math.min((rowH - bd - 12) / tier, (inner - 32) / (total || 1));
+    return parts;
+  }));
+  // Một tỉ lệ cho mọi tầng, để sách các tầng to bằng nhau và không tầng nào bị tràn
+  const u = Math.min((rowH - bd - 12) / tier, ...measured.map(ps => (inner - 32) / (ps.reduce((a, p) => a + p.w + p.pre + p.gap, 0) || 1)));
+  board(g, 0, 0, W, H, css('--edge'));
+  for (let n = 0; n < count; n++) {
+    const top = edge + n * (rowH + edge), floor = top + rowH - bd;
+    board(g, edge, top, inner, rowH, css('--back'));
+    const shade = g.createLinearGradient(0, top, 0, top + rowH * .3);
+    shade.addColorStop(0, '#000a'); shade.addColorStop(1, '#0000');
+    g.fillStyle = shade; g.fillRect(edge, top, inner, rowH * .3);
+    board(g, edge, floor, inner, bd, WOOD);
+    const parts = measured[n];
     let x = edge + 16;
     for (const p of parts) {
       x += p.pre * u;
@@ -757,7 +762,7 @@ async function shelfImage({ from, count, format }) {
         g.fillStyle = '#0003'; g.fillRect(x + w, top, 4, floor - top);
       } else {
         const h = (p.h || it.cm) * u, y = floor - (p.lift || 0) * u - h;
-        if (it.type === 'book' && !p.open) castShadow(g, it.color, x, y, w, h);
+        if (it.type === 'book' && !p.open) castShadow(g, it.color, x, y, w, h, u);
         if (p.flat) {
           if (p.img) { g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-Math.PI / 2); g.drawImage(p.img, -h / 2, -w / 2, h, w); g.restore(); }
           else {
@@ -769,7 +774,7 @@ async function shelfImage({ from, count, format }) {
           g.fillStyle = v; g.fillRect(x, y, w, h);
           g.fillStyle = '#0005'; g.fillRect(x, y + h, w, 3);
         } else if (p.open) {
-          g.save(); g.shadowColor = '#0007'; g.shadowBlur = 12; g.shadowOffsetX = 4;
+          g.save(); g.shadowColor = '#000d'; g.shadowBlur = u * 2.2; g.shadowOffsetX = u * 1.3;
           if (p.cov) g.drawImage(p.cov, x, y, w, h); else coverText(g, it, x, y, w, h);
           g.restore();
           const sh = g.createLinearGradient(x, 0, x + w, 0);
@@ -812,10 +817,12 @@ function fillShotOptions() {
 async function showShot() {
   const my = ++shotToken;
   $('#sSave').disabled = true;
-  const c = await shelfImage({ from: +$('#sFrom').value - 1, count: +$('#sCount').value, format: $('#sFormat').value });
-  if (my !== shotToken) return;
-  $('#sImg').src = c.toDataURL('image/png');
+  const format = $('#sFormat').value;
+  const c = await shelfImage({ from: +$('#sFrom').value - 1, count: +$('#sCount').value, format });
   const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  if (my !== shotToken) return;   // đã có lựa chọn mới hơn, bỏ kết quả cũ
+  $('#sImg').src = c.toDataURL('image/png');
+  $('#sImg').style.borderRadius = { square: '6.5% / 6.2%', wide: '6.5% / 14%' }[format] || '4px';
   shotFile = new File([blob], 'ke-sach.png', { type: 'image/png' });
   $('#sSave').disabled = false;
 }
