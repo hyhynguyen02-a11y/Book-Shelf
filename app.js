@@ -676,7 +676,7 @@ function shadeBook(g, x, y, w, h) {
 // Bóng đổ mềm phía sau sách
 function castShadow(g, color, x, y, w, h, u) {
   g.save();
-  g.shadowColor = '#000d'; g.shadowBlur = u * 1.9; g.shadowOffsetX = u * 1.2; g.shadowOffsetY = -u * .4;
+  g.shadowColor = '#0009'; g.shadowBlur = u * 1.9; g.shadowOffsetX = u * 1.2; g.shadowOffsetY = -u * .4;
   g.fillStyle = color; g.fillRect(x, y, w, h);
   g.restore();
 }
@@ -745,6 +745,13 @@ async function shelfImage({ from, count, format }) {
   // Một tỉ lệ cho mọi tầng, để sách các tầng to bằng nhau và không tầng nào bị tràn
   const u = Math.min((rowH - bd - 12) / tier, ...measured.map(ps => (inner - 32) / (ps.reduce((a, p) => a + p.w + p.pre + p.gap, 0) || 1)));
   board(g, 0, 0, W, H, css('--edge'));
+  // Ảnh làm widget: bo góc lòng kệ chạy song song với góc bo của widget
+  g.save();
+  if (format !== 'auto' && g.roundRect) {
+    g.beginPath();
+    g.roundRect(edge, edge, inner, H - edge * 2, 48);
+    g.clip();
+  }
   for (let n = 0; n < count; n++) {
     const top = edge + n * (rowH + edge), floor = top + rowH - bd;
     board(g, edge, top, inner, rowH, css('--back'));
@@ -774,7 +781,7 @@ async function shelfImage({ from, count, format }) {
           g.fillStyle = v; g.fillRect(x, y, w, h);
           g.fillStyle = '#0005'; g.fillRect(x, y + h, w, 3);
         } else if (p.open) {
-          g.save(); g.shadowColor = '#000d'; g.shadowBlur = u * 2.2; g.shadowOffsetX = u * 1.3;
+          g.save(); g.shadowColor = '#0009'; g.shadowBlur = u * 2.2; g.shadowOffsetX = u * 1.3;
           if (p.cov) g.drawImage(p.cov, x, y, w, h); else coverText(g, it, x, y, w, h);
           g.restore();
           const sh = g.createLinearGradient(x, 0, x + w, 0);
@@ -800,6 +807,7 @@ async function shelfImage({ from, count, format }) {
       x += w + p.gap * u;
     }
   }
+  g.restore();
   return c;
 }
 let shotFile, shotToken = 0;

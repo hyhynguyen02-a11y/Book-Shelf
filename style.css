@@ -17,7 +17,7 @@ main{max-width:calc(var(--sw)*var(--u));margin:16px auto 40px;padding:12px 12px 
 .board{height:16px;margin-bottom:12px;background:linear-gradient(#fff5,#0000 35%,#0004),var(--grain) 90px 0/360px 90px,var(--wood);box-shadow:0 6px 10px #0006}
 .item{flex:none;height:calc(var(--cm)*var(--u));position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;scroll-margin-top:120px}
 .item img,.item svg{display:block;height:100%;width:100%;pointer-events:none}
-.book{width:calc(var(--cm)*var(--r)*var(--u));min-width:14px;border-radius:1px;box-shadow:1px 0 2px #000b,8px -3px 11px -1px #000c}
+.book{width:calc(var(--cm)*var(--r)*var(--u));min-width:14px;border-radius:1px;box-shadow:1px 0 2px #000b,8px -3px 11px -1px #0008}
 .book img{object-fit:fill;border-radius:inherit}
 .book::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(#fff3,#0000 2px,#0000 86%,#0005),linear-gradient(90deg,#0007,#0001 11%,#ffffff1c 32%,#0000 58%,#0002 82%,#0008);box-shadow:inset 0 0 0 .5px #0006}
 .book span{display:flex;width:100%;height:100%;align-items:center;justify-content:center;writing-mode:vertical-rl;font:600 12px/1 Georgia,serif;overflow:hidden;white-space:nowrap;padding:8px 0;border-radius:inherit}
@@ -25,7 +25,7 @@ main{max-width:calc(var(--sw)*var(--u));margin:16px auto 40px;padding:12px 12px 
 .book.open{width:calc(var(--u)*var(--cm)*var(--cr));margin:0 6px;z-index:2}
 .book.open>img,.book.open>span{visibility:hidden}
 .book.open::after{display:none}
-.front{position:absolute;inset:0;transform-origin:left center;animation:turnin .45s ease both;border-radius:1px;overflow:hidden;box-shadow:1px 0 2px #000b,9px -3px 14px -1px #000c}
+.front{position:absolute;inset:0;transform-origin:left center;animation:turnin .45s ease both;border-radius:1px;overflow:hidden;box-shadow:1px 0 2px #000b,9px -3px 14px -1px #0008}
 .front.instant{animation:none}
 .front.out{animation:turnout .3s ease both;pointer-events:none}
 .item .front img{width:100%;height:100%;object-fit:cover}
