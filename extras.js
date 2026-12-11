@@ -130,28 +130,79 @@ function drawWindow(g, w, h, it, t) {
 
 /* ---------- Khung ảnh ---------- */
 const FRAMES = { wood: ['Gỗ', '#8a5a33'], gold: ['Vàng cổ điển', '#c8a04e'], black: ['Đen tối giản', '#262322'], white: ['Trắng', '#f4f1ea'], polaroid: ['Polaroid', '#fdfcf8'] };
-function drawFrame(g, w, h, it, t, img) {
-  const style = it.frame || 'wood', color = (FRAMES[style] || FRAMES.wood)[1], s = Math.min(w, h);
-  g.clearRect(0, 0, w, h);
-  g.fillStyle = color; g.fillRect(0, 0, w, h);
-  let x, y, pw, ph;
-  if (style === 'polaroid') {
-    const m = s * .07, foot = h * .18;
-    x = m; y = m; pw = w - m * 2; ph = h - m - foot;
-  } else {
-    const f = s * (style === 'gold' ? .1 : .07), mat = s * .055;
-    g.fillStyle = gradient(g, 0, 0, w, h, ['#ffffff66', '#ffffff00', '#00000055', '#ffffff33', '#00000044']); g.fillRect(0, 0, w, h);
-    if (style === 'gold') { g.strokeStyle = '#6d511c'; g.lineWidth = f * .12; g.strokeRect(f * .35, f * .35, w - f * .7, h - f * .7); }
-    g.fillStyle = '#f7f2e7'; g.fillRect(f, f, w - f * 2, h - f * 2);
-    x = f + mat; y = f + mat; pw = w - x * 2; ph = h - y * 2;
-  }
-  if (img) coverImage(g, img, x, y, pw, ph); else { g.fillStyle = '#cfc6b8'; g.fillRect(x, y, pw, ph); }
-  g.strokeStyle = '#0004'; g.lineWidth = Math.max(1, s * .008); g.strokeRect(x, y, pw, ph);
-  if (style === 'polaroid' && it.text) {
+function poly(g, points, fill) {
+  g.fillStyle = fill; g.beginPath();
+  points.forEach(p => g.lineTo(p[0], p[1]));
+  g.closePath(); g.fill();
+}
+// Một vòng gờ vát: bốn cạnh sáng tối khác nhau để khung nổi khối
+function bevel(g, x, y, w, h, t, [top, left, right, bottom]) {
+  poly(g, [[x, y], [x + w, y], [x + w - t, y + t], [x + t, y + t]], top);
+  poly(g, [[x, y], [x + t, y + t], [x + t, y + h - t], [x, y + h]], left);
+  poly(g, [[x + w, y], [x + w, y + h], [x + w - t, y + h - t], [x + w - t, y + t]], right);
+  poly(g, [[x, y + h], [x + t, y + h - t], [x + w - t, y + h - t], [x + w, y + h]], bottom);
+}
+function glass(g, x, y, w, h) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  poly(g, [[x, y], [x + w * .55, y], [x, y + h * .62]], '#ffffff1f');
+  poly(g, [[x + w * .72, y], [x + w * .86, y], [x, y + h * .96], [x, y + h * .8]], '#ffffff14');
+  g.restore();
+}
+function photoIn(g, img, x, y, w, h) {
+  if (img) coverImage(g, img, x, y, w, h); else { g.fillStyle = '#cfc6b8'; g.fillRect(x, y, w, h); }
+}
+// Polaroid dựng trên đế gỗ
+function drawPolaroid(g, w, h, it, img) {
+  const side = h * .035, cw = w - side * 2, m = h * .055, ch = h * .95, base = h * .13;
+  g.save(); g.shadowColor = '#0006'; g.shadowBlur = h * .03; g.shadowOffsetX = h * .015;
+  g.fillStyle = '#fdfcf8'; g.fillRect(side, h * .01, cw, ch); g.restore();
+  g.fillStyle = gradient(g, side, 0, side + cw, h, ['#ffffff00', '#00000000', '#00000018']); g.fillRect(side, h * .01, cw, ch);
+  const x = side + m, y = h * .01 + m, pw = cw - m * 2, ph = h * .74 - y;
+  photoIn(g, img, x, y, pw, ph); glass(g, x, y, pw, ph);
+  if (it.text) {
     g.fillStyle = '#3a3430'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `italic ${h * .085}px "Bradley Hand", "Segoe Print", cursive`;
-    g.fillText(it.text, w / 2, h - h * .09, w * .9);
+    g.font = `italic ${h * .08}px "Bradley Hand", "Segoe Print", cursive`;
+    g.fillText(it.text, w / 2, h * .808, cw * .9);
   }
+  const top = h - base;
+  poly(g, [[side * .6, top], [w - side * .6, top], [w, top + base * .35], [0, top + base * .35]], '#c89560');
+  g.fillStyle = '#3a22108c'; g.fillRect(side, top + base * .1, cw, base * .1);   // khe cắm ảnh
+  g.fillStyle = gradient(g, 0, top + base * .35, 0, h, ['#a5713f', '#6e4524']); g.fillRect(0, top + base * .35, w, base * .65);
+  g.fillStyle = '#ffffff44'; g.fillRect(0, top + base * .35, w, Math.max(1, h * .006));
+}
+function drawFrame(g, w, h, it, t, img) {
+  const style = it.frame || 'wood';
+  g.clearRect(0, 0, w, h);
+  if (style === 'polaroid') return drawPolaroid(g, w, h, it, img);
+  const color = (FRAMES[style] || FRAMES.wood)[1];
+  const stand = h * .15, depth = h * .035, fw = w - stand - depth, top = h * .008, fh = h - top;
+  // chân chống phía sau
+  poly(g, [[fw - depth, h * .36], [fw + depth + h * .012, h * .4], [w, h], [w - h * .065, h]], '#5a3c24');
+  poly(g, [[fw - depth, h * .36], [fw + depth + h * .012, h * .4], [w, h], [w - h * .018, h]], '#8a6240');
+  g.fillStyle = gradient(g, fw, 0, w, 0, ['#0000007a', '#00000010']); g.fillRect(fw, h * .975, stand + depth, h * .025);
+  // cạnh dày bên hông
+  const side = [[fw, top], [fw + depth, top + depth], [fw + depth, h - depth * .25], [fw, h]];
+  poly(g, side, color); poly(g, side, '#00000073');
+  // mặt trước
+  const f = h * (style === 'gold' ? .095 : .075);
+  g.fillStyle = color; g.fillRect(0, top, fw, fh);
+  g.fillStyle = gradient(g, 0, top, fw, h, ['#ffffff55', '#ffffff00', '#00000040', '#ffffff2a', '#00000033']); g.fillRect(0, top, fw, fh);
+  bevel(g, 0, top, fw, fh, f * .42, ['#ffffff70', '#ffffff38', '#00000052', '#00000073']);
+  bevel(g, f * .62, top + f * .62, fw - f * 1.24, fh - f * 1.24, f * .38, ['#00000070', '#0000004d', '#ffffff3d', '#ffffff66']);
+  if (style === 'gold') {
+    g.fillStyle = '#6d511c';
+    for (let p = f; p < fw - f * .8; p += f * .3) { disc(g, p, top + f * .52, f * .055, '#7c5d22'); disc(g, p, h - f * .52, f * .055, '#7c5d22'); }
+    for (let p = top + f; p < h - f * .8; p += f * .3) { disc(g, f * .52, p, f * .055, '#7c5d22'); disc(g, fw - f * .52, p, f * .055, '#7c5d22'); }
+  }
+  // giấy bo, ảnh và mặt kính
+  const mx = f, my = top + f, mw = fw - f * 2, mh = fh - f * 2, mat = h * .05;
+  g.fillStyle = '#f7f2e7'; g.fillRect(mx, my, mw, mh);
+  g.fillStyle = gradient(g, 0, my, 0, my + mat, ['#00000052', '#00000000']); g.fillRect(mx, my, mw, mat * .8);
+  g.fillStyle = gradient(g, mx, 0, mx + mat, 0, ['#00000038', '#00000000']); g.fillRect(mx, my, mat * .7, mh);
+  const x = mx + mat, y = my + mat, pw = mw - mat * 2, ph = mh - mat * 2;
+  photoIn(g, img, x, y, pw, ph);
+  g.strokeStyle = '#0005'; g.lineWidth = Math.max(1, h * .006); g.strokeRect(x, y, pw, ph);
+  glass(g, mx, my, mw, mh);
 }
 
 /* ---------- Bảng gỗ / bảng đồng khắc chữ ---------- */
@@ -223,7 +274,7 @@ function widthCm(it) {
   if (it.type === 'divider') return it.cm || 1.6;
   if (it.type === 'book') return it.flat ? it.cm : it.cm * (it.ratio || .16);
   if (it.kind === 'window' || it.kind === 'sign') return it.wc;
-  if (it.kind === 'frame') return it.cm * clamp(it.pr || .75, .55, 1.8);
+  if (it.kind === 'frame') return it.cm * (clamp(it.pr || .75, .55, 1.8) + (it.frame === 'polaroid' ? .07 : .17));
   if (it.kind === 'jar') return it.cm * .68;
   if (it.kind === 'photo') return it.cm * (it.pr || 1);
   return it.cm * (DECOR[it.kind]?.w || 100) / 100;
@@ -250,6 +301,95 @@ setInterval(() => {
     if (it && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth) paintItem(el.querySelector('canvas'), it);
   });
 }, 70);
+
+/* ---------- Dây đèn trang trí ---------- */
+const STRINGS = { '': 'Không treo', warm: 'Bóng tròn ánh vàng', color: 'Bóng nhiều màu', star: 'Ngôi sao', moon: 'Trăng khuyết', heart: 'Trái tim', lantern: 'Đèn lồng' };
+const BULBS = ['#ff6b6b', '#ffd23f', '#5fd38d', '#58b7ff', '#d38bff'];
+function bulb(g, x, y, r, style, color) {
+  g.fillStyle = color;
+  if (style === 'star') star(g, x, y + r * .3, r * 1.5, color);
+  else if (style === 'heart') {
+    g.beginPath(); g.moveTo(x, y + r * 1.5);
+    g.bezierCurveTo(x - r * 2.2, y, x - r * .9, y - r * 1.3, x, y - r * .2);
+    g.bezierCurveTo(x + r * .9, y - r * 1.3, x + r * 2.2, y, x, y + r * 1.5); g.fill();
+  } else if (style === 'moon') {
+    g.beginPath(); g.arc(x, y + r * .3, r * 1.35, -Math.PI / 2, Math.PI / 2);
+    g.bezierCurveTo(x + r * 1.1, y + r * 1.05, x + r * 1.1, y - r * .45, x, y - r * 1.05); g.fill();
+  } else if (style === 'lantern') {
+    oval(g, x, y + r * .7, r * 1.35, r * 1.5, color);
+    g.fillStyle = '#7a3b12'; g.fillRect(x - r * .7, y - r * .95, r * 1.4, r * .4); g.fillRect(x - r * .6, y + r * 2, r * 1.2, r * .35);
+    g.fillRect(x - r * .08, y + r * 2.3, r * .16, r * .9);
+  } else {
+    oval(g, x, y + r * .25, r * .8, r * 1.1, color);
+    g.fillStyle = '#4a4035'; g.fillRect(x - r * .45, y - r * 1.15, r * .9, r * .5);
+  }
+}
+// u: số điểm ảnh cho 1 cm
+function drawString(g, left, top, width, u, cfg, night, t) {
+  const spans = Math.max(1, Math.round(width / ((cfg.gap || 32) * u))), span = width / spans, y0 = top + u * .5, dip = (cfg.sag ?? 2.5) * u;
+  const per = Math.max(2, Math.round(span / (u * 4.2)));
+  for (let s = 0; s < spans; s++) {
+    const x0 = left + s * span;
+    g.strokeStyle = '#2f2a22'; g.lineWidth = Math.max(1, u * .16);
+    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + span / 2, y0 + dip * 2, x0 + span, y0); g.stroke();
+    for (let i = 0; i < per; i++) {
+      const q = (i + .5) / per, x = x0 + span * q, y = y0 + 4 * q * (1 - q) * dip + u * .85, n = s * per + i;
+      const color = cfg.style === 'color' ? BULBS[n % BULBS.length] : cfg.style === 'heart' ? '#ff8fa8' : cfg.style === 'lantern' ? '#ff8a3d' : '#ffd877';
+      const shine = .75 + .25 * Math.sin(t * 2.4 + n * 1.9), r = u * (night ? 3.4 : 1.9);
+      const halo = g.createRadialGradient(x, y, 0, x, y, r);
+      halo.addColorStop(0, color + (night ? 'bb' : '77')); halo.addColorStop(1, color + '00');
+      g.globalAlpha = shine; g.fillStyle = halo; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalAlpha = 1;
+      bulb(g, x, y, u * .68, cfg.style, color);
+      disc(g, x - u * .16, y - u * .05, u * .17, '#ffffffcc');
+    }
+    disc(g, x0, y0, u * .32, '#b99a5a');
+  }
+  disc(g, left + width, y0, u * .32, '#b99a5a');
+}
+function paintStrings(t = performance.now() / 1000) {
+  const main = $('#shelves'), u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 7;
+  const k = Math.min(2, devicePixelRatio || 1);
+  main.querySelectorAll('.shelf').forEach((shelf, i) => {
+    const cfg = state.strings?.[i];
+    let c = main.querySelector(`canvas.string[data-tier="${i}"]`);
+    if (!cfg?.style) return c?.remove();
+    if (!c) { c = Object.assign(document.createElement('canvas'), { className: 'string' }); c.dataset.tier = i; main.append(c); }
+    const w = shelf.clientWidth, h = Math.min(shelf.clientHeight, Math.ceil(((cfg.sag ?? 2.5) + 7) * u));
+    if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) Object.assign(c, { width: Math.round(w * k), height: Math.round(h * k) });
+    Object.assign(c.style, { left: shelf.offsetLeft + 'px', top: shelf.offsetTop + 'px', width: w + 'px', height: h + 'px' });
+    const g = c.getContext('2d');
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+    drawString(g, 0, 0, w, u, cfg, state.night, t);
+  });
+}
+setInterval(() => { if (!document.hidden && !still.matches && Object.keys(state.strings || {}).length) paintStrings(); }, 180);
+window.addEventListener('resize', () => paintStrings());
+for (const [v, name] of Object.entries(STRINGS)) $('#lStyle').append(new Option(name, v));
+function showStringSettings() {
+  const tier = $('#lTier').value, cfg = state.strings?.[tier === 'all' ? 0 : tier];
+  $('#lStyle').value = cfg?.style || '';
+  $('#lSag').value = cfg?.sag ?? 2.5;
+  $('#lGap').value = cfg?.gap || 32;
+}
+function openLights() {
+  $('#lTier').replaceChildren(new Option('Tất cả các tầng', 'all'), ...state.shelves.map((_, i) => new Option('Tầng ' + (i + 1), i)));
+  showStringSettings();
+  if (!$('#lStyle').value) {   // mở lần đầu thì treo thử luôn cho thấy
+    if (!Object.keys(state.strings || {}).length) { $('#lStyle').value = 'warm'; changeString(); }
+  }
+  $('#dlgLights').showModal();
+}
+function changeString() {
+  const tier = $('#lTier').value, style = $('#lStyle').value;
+  state.strings ||= {};
+  for (const i of tier === 'all' ? state.shelves.map((_, n) => n) : [+tier]) {
+    if (style) state.strings[i] = { style, sag: +$('#lSag').value, gap: +$('#lGap').value };
+    else delete state.strings[i];
+  }
+  save(); paintStrings();
+}
+$('#lTier').onchange = showStringSettings;
+$('#lStyle').onchange = $('#lSag').oninput = $('#lGap').oninput = changeString;
 
 /* ---------- Giấy dán lưng tủ ---------- */
 function flower(g, x, y, r, petal, heart) {

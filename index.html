@@ -62,6 +62,8 @@
 
 <dialog id="dlgItem">
   <h2 id="itemHeading">Vật trang trí</h2>
+  <label id="rowCoat">Màu mèo<select id="dCoat"></select></label>
+  <label id="rowFur">Chọn màu<input type="color" id="dFur" value="#c98bb0"></label>
   <label id="rowText">Chữ khắc / chú thích<input id="dText" maxlength="40"></label>
   <label id="rowMetal">Chất liệu<select id="dMetal"><option value="wood">Gỗ</option><option value="brass">Đồng</option></select></label>
   <label id="rowWeather">Thời tiết ngoài cửa sổ<select id="dWeather"></select></label>
@@ -70,6 +72,16 @@
   <label id="rowWidth">Chiều rộng<input id="dWidth" type="range" min="8" max="70" step="1"></label>
   <label class="pick" id="rowPhoto">Đổi ảnh<input type="file" accept="image/*" id="dPhoto"></label>
   <menu><button id="dDelete" class="danger">Xoá</button><button data-close>Huỷ</button><button id="dSave" class="primary">Xong</button></menu>
+</dialog>
+
+<dialog id="dlgLights">
+  <h2>Dây đèn trang trí</h2>
+  <label>Treo ở<select id="lTier"></select></label>
+  <label>Kiểu đèn<select id="lStyle"></select></label>
+  <label>Độ võng<input type="range" id="lSag" min="0.5" max="7" step="0.5"></label>
+  <label>Khoảng cách giữa hai móc treo<input type="range" id="lGap" min="12" max="70" step="1"></label>
+  <p class="small">Đèn sáng rõ nhất ở chế độ ban đêm 🌙.</p>
+  <menu><button data-close class="primary">Xong</button></menu>
 </dialog>
 
 <dialog id="dlgPhoto">

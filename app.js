@@ -35,10 +35,39 @@ function applyStacks() {
 const NEW_NAMES = { window: 'Cửa sổ', frame: 'Khung ảnh', sign: 'Bảng gỗ', jar: 'Lọ ngôi sao' };
 const WEATHER_NAMES = { auto: 'Theo giờ trong ngày', sunny: 'Nắng', cloudy: 'Nhiều mây', rain: 'Mưa', snow: 'Tuyết rơi', sunset: 'Hoàng hôn', night: 'Trăng sao', sakura: 'Hoa anh đào', autumn: 'Lá thu' };
 const FRAME_NAMES = { wood: 'Gỗ', gold: 'Vàng cổ điển', black: 'Đen tối giản', white: 'Trắng', polaroid: 'Polaroid' };
+const COATS = { orange: 'Vàng cam', black: 'Mun đen', white: 'Trắng', gray: 'Xám', cream: 'Kem', brown: 'Nâu', tabby: 'Mướp', tabbyOrange: 'Mướp vàng', calico: 'Tam thể', tuxedo: 'Đen trắng', siamese: 'Mèo Xiêm', custom: 'Màu tự chọn…' };
+const PLAIN = { orange: '#e8a248', black: '#2e2a2c', white: '#f4efe8', gray: '#8f96a1', cream: '#ecd3a6', brown: '#8a5a3c', tabby: '#9a8f7d', tabbyOrange: '#e8a248', calico: '#f4efe8', tuxedo: '#2e2a2c', siamese: '#eadcc4' };
+const shadeHex = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
+function catBody(coat = 'orange', custom = '#c98bb0') {
+  const base = coat === 'custom' ? custom : PLAIN[coat] || PLAIN.orange;
+  const dark = [1, 3, 5].reduce((n, i, k) => n + parseInt(base.slice(i, i + 2), 16) * [.3, .6, .1][k], 0) < 95;
+  const point = coat === 'siamese' ? '#5d4336' : null;
+  const tail = point || (coat === 'calico' ? '#3a3235' : shadeHex(base, dark ? 1.25 : .88));
+  const ears = point || base;
+  let art = `<path d="M55 100c25 0 26-30 12-34" stroke="${tail}" stroke-width="9" fill="none" stroke-linecap="round"/>`
+    + `<ellipse cx="38" cy="75" rx="25" ry="25" fill="${base}"/><circle cx="38" cy="38" r="22" fill="${base}"/>`
+    + `<path d="M18 30l1-24 17 12z" fill="${coat === 'calico' ? '#e0923c' : ears}"/><path d="M58 30l-1-24-17 12z" fill="${coat === 'calico' ? '#3a3235' : ears}"/>`
+    + `<path d="M22 23l1-11 9 7zM54 23l-1-11-9 7z" fill="#e89a9a"/>`;
+  if (coat === 'tabby' || coat === 'tabbyOrange') {
+    const s = shadeHex(base, .58);
+    art += `<path d="M38 17v11M30 19l3 9M46 19l-3 9M16 40l10 2M60 40l-10 2M15 68q9 0 13 4M14 80q9 0 13 3M61 68q-9 0-13 4M62 80q-9 0-13 3" stroke="${s}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+      + `<path d="M74 74l-9 3M73 86l-9-3" stroke="${s}" stroke-width="3" fill="none"/>`;
+  }
+  if (coat === 'calico') art += '<path d="M17 31q6-17 21-15-1 16-12 22-8 2-9-7z" fill="#e0923c"/><path d="M59 33q-2-15-16-17-1 12 7 18 6 4 9-1z" fill="#3a3235"/><path d="M15 68q14-6 18 8-8 12-18 6z" fill="#e0923c"/><path d="M48 82q12-8 15-1-3 14-15 17z" fill="#3a3235"/>';
+  if (coat === 'tuxedo') art += '<ellipse cx="38" cy="47" rx="11" ry="9" fill="#f6f2ec"/><path d="M25 62q13 8 26 0-2 22-13 33-11-11-13-33z" fill="#f6f2ec"/><ellipse cx="27" cy="97" rx="8" ry="4" fill="#f6f2ec"/><ellipse cx="49" cy="97" rx="8" ry="4" fill="#f6f2ec"/>';
+  if (point) art += `<ellipse cx="38" cy="42" rx="13" ry="12" fill="${point}"/><ellipse cx="27" cy="97" rx="8" ry="4" fill="${point}"/><ellipse cx="49" cy="97" rx="8" ry="4" fill="${point}"/>`;
+  const iris = point ? '#7ec4ee' : dark || coat === 'tuxedo' ? '#f2cc4b' : null;
+  art += iris ? `<ellipse cx="30" cy="36" rx="4.2" ry="3.8" fill="${iris}"/><ellipse cx="46" cy="36" rx="4.2" ry="3.8" fill="${iris}"/><ellipse cx="30" cy="36" rx="1.4" ry="3.2"/><ellipse cx="46" cy="36" rx="1.4" ry="3.2"/>`
+    : '<circle cx="30" cy="36" r="3"/><circle cx="46" cy="36" r="3"/>';
+  const line = dark || point || coat === 'tuxedo' ? '#d8cfc8' : '#5a3418';
+  return art + `<path d="M35.5 41.5h5l-2.5 3z" fill="#d9777f"/><path d="M34 46q2 2.5 4 0q2 2.500 4 0" stroke="${coat === 'tuxedo' ? '#5a3418' : line}" stroke-width="1.6" fill="none"/>`
+    + `<path d="M25 43l-14-2M25 47l-13 3M51 43l14-2M51 47l13 3" stroke="${line}" stroke-width=".9" opacity=".7"/>`;
+}
+const artOf = it => it.kind === 'cat' ? catBody(it.coat, it.fur) : DECOR[it.kind].body;
 const DECOR = {
   plant:  { name: 'Chậu cây', w: 70, cm: 18, body: '<path d="M35 62C10 55 5 30 12 22c15 5 25 20 23 40z" fill="#4f8a4a"/><path d="M35 62C60 55 66 32 60 20 45 25 34 42 35 62z" fill="#68a85a"/><path d="M35 62C25 40 28 12 36 2c10 12 12 38-1 60z" fill="#3d7340"/><path d="M15 60h40l-6 40H21z" fill="#c2653d"/><path d="M13 58h44v9H13z" fill="#d8784c"/>' },
   vase:   { name: 'Bình hoa', w: 60, cm: 20, body: '<path d="M30 52V18M30 52L14 28M30 52l16-28" stroke="#4f7a44" stroke-width="2" fill="none"/><circle cx="30" cy="14" r="9" fill="#e8798f"/><circle cx="13" cy="25" r="8" fill="#f2c14e"/><circle cx="47" cy="22" r="8" fill="#fff3e6"/><path d="M23 48h14v10c18 10 16 34 2 42H21C7 92 5 68 23 58z" fill="#3f6f8f"/>' },
-  cat:    { name: 'Mèo', w: 80, cm: 13, body: '<path d="M55 100c25 0 26-30 12-34" stroke="#d9923b" stroke-width="9" fill="none" stroke-linecap="round"/><ellipse cx="38" cy="75" rx="25" ry="25" fill="#e8a248"/><circle cx="38" cy="38" r="22" fill="#e8a248"/><path d="M18 30l1-24 17 12zM58 30l-1-24-17 12z" fill="#e8a248"/><circle cx="30" cy="36" r="3"/><circle cx="46" cy="36" r="3"/><path d="M34 45q4 4 8 0" stroke="#5a3418" stroke-width="2" fill="none"/>' },
+  cat:    { name: 'Mèo', w: 80, cm: 13, body: catBody() },
   globe:  { name: 'Quả địa cầu', w: 70, cm: 19, body: '<circle cx="35" cy="42" r="30" fill="#4b93c3"/><path d="M18 28q14-14 24-2-2 12-14 12t-10-10zM38 52q18-6 18 4-8 16-16 12z" fill="#7bb661"/><path d="M60 14a38 38 0 01-45 59" stroke="#b08a3e" stroke-width="4" fill="none"/><path d="M32 76h6v18h-6z" fill="#b08a3e"/><ellipse cx="35" cy="96" rx="20" ry="4" fill="#8a6a2c"/>' },
   lamp:   { name: 'Đèn bàn', w: 70, cm: 24, body: '<path d="M18 4h34l14 40H4z" fill="#f3d27a"/><path d="M32 44h6v48h-6z" fill="#6d5a45"/><ellipse cx="35" cy="95" rx="22" ry="5" fill="#6d5a45"/>' },
   candle: { name: 'Nến', w: 40, cm: 12, body: '<path d="M20 4q14 18 0 28Q6 22 20 4z" fill="#ffb02e"/><path d="M19 29h2v10h-2z"/><rect x="6" y="38" width="28" height="62" rx="4" fill="#f4e6d0"/>' },
@@ -155,6 +184,7 @@ function applyTheme() {
   document.body.classList.toggle('night', !!state.night);
   $('#btnNight').textContent = state.night ? '☀️' : '🌙';
   requestAnimationFrame(updateLights);
+  requestAnimationFrame(() => paintStrings());
   document.querySelector('meta[name=theme-color]').content = hsl(h, s * .6, Math.min(.2, l * .4));
   syncMore();
 }
@@ -205,7 +235,7 @@ function itemEl(it) {
     el.append(Object.assign(new Image(), { src: images[it.img] || '', alt: '' }));
   } else if (DECOR[it.kind]) {
     const d = DECOR[it.kind];
-    el.innerHTML = svg(d.w, d.body);
+    el.innerHTML = svg(d.w, artOf(it));
     el.style.width = `calc(var(--cm) * var(--u) * ${d.w / 100})`;
   }
   return el;
@@ -477,10 +507,12 @@ $('#vDelete').onclick = () => { if (confirm(`Xoá “${current.title}”?`)) { $
 $('#dDelete').onclick = () => { $('#dlgItem').close(); removeItem(current.id); };
 for (const [v, name] of Object.entries(WEATHER_NAMES)) $('#dWeather').append(new Option(name, v));
 for (const [v, name] of Object.entries(FRAME_NAMES)) $('#dFrame').append(new Option(name, v));
+for (const [v, name] of Object.entries(COATS)) $('#dCoat').append(new Option(name, v));
+$('#dCoat').onchange = () => { $('#rowFur').hidden = $('#dCoat').value !== 'custom'; };
 function openThing(it) {
   const k = it.kind, div = it.type === 'divider';
   newPhoto = null;
-  $('#itemHeading').textContent = div ? 'Ngăn chia' : DRAWN[k]?.name || 'Vật trang trí';
+  $('#itemHeading').textContent = div ? 'Ngăn chia' : DRAWN[k]?.name || DECOR[k]?.name || 'Vật trang trí';
   $('#sizeLabel').textContent = div ? 'Độ dày' : k === 'window' || k === 'sign' ? 'Chiều cao' : 'Kích thước';
   Object.assign($('#dSize'), div ? { min: .8, max: 5, step: .2 } : { min: k === 'sign' ? 4 : 6, max: 33, step: .5 });
   $('#dSize').value = it.cm || 1.6;
@@ -494,6 +526,10 @@ function openThing(it) {
   $('#dWeather').value = it.weather || 'auto';
   $('#rowFrame').hidden = $('#rowPhoto').hidden = k !== 'frame';
   $('#dFrame').value = it.frame || 'wood';
+  $('#rowCoat').hidden = k !== 'cat';
+  $('#dCoat').value = it.coat || 'orange';
+  $('#dFur').value = it.fur || '#c98bb0';
+  $('#rowFur').hidden = k !== 'cat' || $('#dCoat').value !== 'custom';
   $('#dlgItem').showModal();
 }
 $('#dPhoto').onchange = async e => {
@@ -507,6 +543,7 @@ $('#dSave').onclick = async () => {
   if (k === 'sign' || k === 'frame') it.text = $('#dText').value.trim();
   if (k === 'sign') it.metal = $('#dMetal').value;
   if (k === 'window') it.weather = $('#dWeather').value;
+  if (k === 'cat') { it.coat = $('#dCoat').value; it.fur = $('#dFur').value; }
   if (k === 'frame') {
     it.frame = $('#dFrame').value;
     if (newPhoto) { it.img = await addImage(newPhoto.data); it.pr = newPhoto.ratio; }
@@ -535,6 +572,12 @@ const ICONS = {
   sign: svg(110, '<rect x="4" y="36" width="102" height="44" rx="8" fill="#b07c48"/><path d="M20 52h70v5H20zM30 64h50v4H30z" fill="#4a2d14"/>'),
   jar: svg(60, '<rect x="18" y="4" width="24" height="12" fill="#b98a55"/><rect x="8" y="16" width="44" height="80" rx="12" fill="#cfeaf7"/><path d="M22 66l4 9 10 1-8 6 3 10-9-6-9 6 3-10-8-6 10-1zM38 50l3 6 7 1-5 4 2 7-7-4-6 4 2-7-5-4 7-1z" fill="#ffc933"/>')
 };
+{
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'tool' });
+  b.innerHTML = svg(90, '<path d="M4 20q41 46 82 0" stroke="#4a4035" stroke-width="3" fill="none"/><circle cx="16" cy="42" r="8" fill="#ff6b6b"/><circle cx="34" cy="56" r="8" fill="#ffd23f"/><circle cx="56" cy="56" r="8" fill="#5fd38d"/><circle cx="74" cy="42" r="8" fill="#58b7ff"/>') + '<span>Dây đèn</span>';
+  b.onclick = () => { $('#dlgDecor').close(); openLights(); };
+  $('#decorList').prepend(b);
+}
 for (const kind of ['jar', 'sign', 'frame', 'window']) {
   const frame = kind === 'frame', b = document.createElement(frame ? 'label' : 'button');
   b.className = 'tool';
@@ -966,7 +1009,7 @@ async function shelfImage({ from, count, format, named }) {
       }
       const d = DECOR[it.kind];
       if (!d) return { it, w: 0, pre: 0, gap: 0 };
-      const src = svg(d.w, d.body).replace('<svg ', `<svg width="${d.w * 6}" height="600" `);
+      const src = svg(d.w, artOf(it)).replace('<svg ', `<svg width="${d.w * 6}" height="600" `);
       return { it, w: it.cm * d.w / 100, img: await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)), ...at };
     }));
     return parts;
@@ -1083,6 +1126,8 @@ async function shelfImage({ from, count, format, named }) {
       }
       x += w + p.gap * u;
     }
+    const string = state.strings?.[from + n];
+    if (string?.style) drawString(g, edge, top, inner, u, string, night, 1);
     if (night) {   // dải LED
       fadeDown(edge, top, inner, 30, [[0, '#ffa04499'], [1, '#ff8c2c00']]);
       g.fillStyle = '#ffd592'; g.fillRect(edge, top, inner, 4);
