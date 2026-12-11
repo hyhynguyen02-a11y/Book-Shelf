@@ -1,6 +1,6 @@
 // Đổi số phiên bản mỗi khi sửa mã để thiết bị tải bản mới
-const CACHE = 'ke-sach-v16';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'ke-sach-v17';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('ke-sach-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())

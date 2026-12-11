@@ -12,7 +12,7 @@
 </head>
 <body>
 <header>
-  <h1>Kệ Sách</h1>
+  <h1 id="title">Kệ Sách</h1>
   <input id="search" type="search" placeholder="Tìm sách…">
   <button id="btnPick" title="Hôm nay đọc gì?" aria-label="Hôm nay đọc gì?">🎲</button>
   <button id="btnNight" title="Chế độ ban đêm" aria-label="Chế độ ban đêm">🌙</button>
@@ -20,6 +20,7 @@
     <button id="btnBook" class="primary">+ Sách</button>
     <button id="btnDecor">+ Trang trí</button>
     <button id="btnArrange">Sắp xếp</button>
+    <button id="btnJournal">Nhật ký</button>
     <button id="btnMore">Khác</button>
   </nav>
 </header>
@@ -39,6 +40,7 @@
   <label id="rowColor">Màu gáy (khi chưa có ảnh)<input id="fColor" type="color" value="#7a2e2e"></label>
   <label><input type="checkbox" id="fFlat" style="display:inline;width:auto;margin:0 6px 0 0">Sách nằm ngang (xếp chồng)</label>
   <label>Trạng thái đọc<select id="fStatus"><option value="">Chưa đọc</option><option value="reading">Đang đọc</option><option value="done">Đã đọc</option></select></label>
+  <label id="rowDone">Ngày đọc xong<input type="date" id="fDoneAt"></label>
   <label>Ghi chú<textarea id="fNote" rows="3"></textarea></label>
   <menu><button type="button" data-close>Huỷ</button><button class="primary" value="ok">Lưu</button></menu>
 </form></dialog>
@@ -47,7 +49,7 @@
   <img id="vCover" alt="Bìa sách">
   <h2 id="vTitle"></h2><p id="vAuthor"></p><p id="vInfo" class="small"></p><p id="vNote"></p>
   <div id="vStatus" role="group" aria-label="Trạng thái đọc"><button type="button" data-s="">Chưa đọc</button><button type="button" data-s="reading">Đang đọc</button><button type="button" data-s="done">Đã đọc</button></div>
-  <menu><button id="vFold">Gấp bìa lại</button><button id="vDelete" class="danger">Xoá</button><button id="vEdit">Sửa</button><button data-close class="primary">Đóng</button></menu>
+  <menu><button id="vFold">Gấp bìa lại</button><button id="vDelete" class="danger">Xoá</button><button id="vLog">Nhật ký</button><button id="vEdit">Sửa</button><button data-close class="primary">Đóng</button></menu>
 </dialog>
 
 <dialog id="dlgDecor">
@@ -60,8 +62,46 @@
 
 <dialog id="dlgItem">
   <h2 id="itemHeading">Vật trang trí</h2>
+  <label id="rowText">Chữ khắc / chú thích<input id="dText" maxlength="40"></label>
+  <label id="rowMetal">Chất liệu<select id="dMetal"><option value="wood">Gỗ</option><option value="brass">Đồng</option></select></label>
+  <label id="rowWeather">Thời tiết ngoài cửa sổ<select id="dWeather"></select></label>
+  <label id="rowFrame">Kiểu khung<select id="dFrame"></select></label>
   <label><span id="sizeLabel">Kích thước</span><input id="dSize" type="range" min="6" max="33" step="0.5"></label>
-  <menu><button id="dDelete" class="danger">Xoá</button><button id="dSave" class="primary">Xong</button></menu>
+  <label id="rowWidth">Chiều rộng<input id="dWidth" type="range" min="8" max="70" step="1"></label>
+  <label class="pick" id="rowPhoto">Đổi ảnh<input type="file" accept="image/*" id="dPhoto"></label>
+  <menu><button id="dDelete" class="danger">Xoá</button><button data-close>Huỷ</button><button id="dSave" class="primary">Xong</button></menu>
+</dialog>
+
+<dialog id="dlgPhoto">
+  <img id="phImg" alt="Ảnh trong khung">
+  <p id="phText"></p>
+  <menu><button id="phEdit">Sửa khung</button><button data-close class="primary">Đóng</button></menu>
+</dialog>
+
+<dialog id="dlgJar">
+  <h2>Lọ ngôi sao</h2>
+  <p class="small" id="starCount"></p>
+  <label>Hôm nay có gì vui?<textarea id="starText" rows="2" maxlength="300"></textarea></label>
+  <menu><button type="button" id="starPick">Bốc một ngôi sao</button><button type="button" id="starAdd" class="primary">Bỏ sao vào lọ</button></menu>
+  <p id="starDrawn" role="status" hidden></p>
+  <ul class="entries" id="starList"></ul>
+  <menu><button data-close>Đóng</button></menu>
+</dialog>
+
+<dialog id="dlgJournal">
+  <h2>Nhật ký đọc</h2>
+  <h3 id="goalTitle"></h3>
+  <div class="bar"><i id="goalBar"></i></div>
+  <p class="small" id="goalText"></p>
+  <label>Số cuốn muốn đọc trong năm<input type="number" id="goalInput" min="0" max="999" inputmode="numeric"></label>
+  <details id="doneBox"><summary>Sách đã xong trong năm</summary><ul class="entries" id="doneList"></ul></details>
+  <h3>Ghi nhật ký</h3>
+  <label>Cuốn sách<select id="logBook"></select></label>
+  <div class="two"><label>Ngày<input type="date" id="logDate"></label><label>Số trang đã đọc<input type="number" id="logPages" min="0" inputmode="numeric"></label></div>
+  <label>Cảm nghĩ, câu hay<textarea id="logText" rows="3"></textarea></label>
+  <menu><button type="button" id="logAdd" class="primary">Lưu vào nhật ký</button></menu>
+  <ul class="entries" id="logList"></ul>
+  <menu><button data-close>Đóng</button></menu>
 </dialog>
 
 <dialog id="dlgCrop">
@@ -77,12 +117,16 @@
   <h2>Khác</h2>
   <button id="mAddShelf">Thêm một tầng kệ</button>
   <button id="mDelShelf">Bỏ tầng trống cuối cùng</button>
+  <label>Tên kệ (khắc lên bảng)<input id="mName" maxlength="30" placeholder="Ví dụ: Góc nhỏ của tôi"></label>
+  <label>Kiểu bảng tên<select id="mPlaque"><option value="wood">Bảng gỗ</option><option value="brass">Bảng đồng</option></select></label>
+  <span>Giấy dán lưng tủ</span><div id="paperList"></div>
   <span>Màu gỗ</span><div id="woodList"></div>
   <label>Hoặc tự chọn màu<input type="color" id="mWoodCustom" value="#b9864f"></label>
   <label>Chiều rộng kệ: <b id="wVal"></b><input id="mWidth" type="range" min="40" max="200" step="1"></label>
   <label>Chiều cao mỗi tầng: <b id="tVal"></b><input id="mTier" type="range" min="24" max="60" step="1"></label>
   <button id="mShot">Lưu ảnh kệ sách (làm widget)</button>
   <button id="mExport">Sao lưu ra file</button>
+  <p class="small" id="backupNote"></p>
   <label class="pick">Khôi phục từ file<input type="file" accept=".json,application/json" id="mImport"></label>
   <p class="small">Dữ liệu chỉ nằm trên thiết bị này. Hãy sao lưu thường xuyên. Muốn chuyển sang máy khác: sao lưu ở đây rồi khôi phục ở máy kia.</p>
   <menu><button data-close>Đóng</button></menu>
@@ -92,6 +136,7 @@
   <div class="two"><label>Từ tầng<select id="sFrom"></select></label><label>Số tầng<select id="sCount"></select></label></div>
   <label>Khổ ảnh<select id="sFormat"><option value="auto">Theo kệ (tự co theo số tầng)</option><option value="square">Widget lớn (gần vuông)</option><option value="wide">Widget vừa (ngang)</option></select></label>
   <p class="small">Sách đang mở bìa trên kệ sẽ được chụp đúng như vậy.</p>
+  <label class="check"><input type="checkbox" id="sName" checked> Kèm bảng tên kệ</label>
   <img id="sImg" alt="Ảnh kệ sách">
   <menu><button data-close>Đóng</button><button id="sSave" class="primary">Lưu ảnh</button></menu>
 </dialog>
@@ -100,5 +145,6 @@
   <div><button id="pickRead" class="primary">Đọc cuốn này</button><button id="pickAgain">Cuốn khác</button><button id="pickClose" aria-label="Đóng">×</button></div>
 </div>
 <script src="app.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

@@ -12,6 +12,11 @@ function stackInfo(items) {
       const k = run ? run.n : 0, off = [0, .5, -.4, .3, -.3][k % 5], t = it.cm * (it.ratio || .16);
       out.push(run ? { ml: -run.w - .3 + off - run.off, lift: run.lift } : { ml: 0, lift: 0 });
       run = { w: it.cm, off, lift: (run ? run.lift : 0) + t, n: k + 1 };
+    } else if (it && it.type === 'decor' && it.onStack && run) {
+      // đứng giữa trên đỉnh chồng; chừa lề phải để món sau không đè vào sách
+      const spare = Math.max(0, (run.w - widthCm(it)) / 2);
+      out.push({ ml: spare - run.off - run.w - .3, mr: spare, lift: run.lift, on: true });
+      run = null;
     } else { out.push({ ml: 0, lift: 0 }); run = null; }
   }
   return out;
@@ -22,9 +27,14 @@ function applyStacks() {
     els.forEach((e, i) => {
       e.style.marginLeft = info[i].ml ? `calc(var(--u)*${info[i].ml.toFixed(2)})` : '';
       e.style.marginBottom = info[i].lift ? `calc(var(--u)*${info[i].lift.toFixed(2)})` : '';
+      e.style.marginRight = info[i].on ? `calc(var(--u)*${info[i].mr.toFixed(2)})` : '';
+      e.classList.toggle('stacked', !!info[i].on);
     });
   });
 }
+const NEW_NAMES = { window: 'Cửa sổ', frame: 'Khung ảnh', sign: 'Bảng gỗ', jar: 'Lọ ngôi sao' };
+const WEATHER_NAMES = { auto: 'Theo giờ trong ngày', sunny: 'Nắng', cloudy: 'Nhiều mây', rain: 'Mưa', snow: 'Tuyết rơi', sunset: 'Hoàng hôn', night: 'Trăng sao', sakura: 'Hoa anh đào', autumn: 'Lá thu' };
+const FRAME_NAMES = { wood: 'Gỗ', gold: 'Vàng cổ điển', black: 'Đen tối giản', white: 'Trắng', polaroid: 'Polaroid' };
 const DECOR = {
   plant:  { name: 'Chậu cây', w: 70, cm: 18, body: '<path d="M35 62C10 55 5 30 12 22c15 5 25 20 23 40z" fill="#4f8a4a"/><path d="M35 62C60 55 66 32 60 20 45 25 34 42 35 62z" fill="#68a85a"/><path d="M35 62C25 40 28 12 36 2c10 12 12 38-1 60z" fill="#3d7340"/><path d="M15 60h40l-6 40H21z" fill="#c2653d"/><path d="M13 58h44v9H13z" fill="#d8784c"/>' },
   vase:   { name: 'Bình hoa', w: 60, cm: 20, body: '<path d="M30 52V18M30 52L14 28M30 52l16-28" stroke="#4f7a44" stroke-width="2" fill="none"/><circle cx="30" cy="14" r="9" fill="#e8798f"/><circle cx="13" cy="25" r="8" fill="#f2c14e"/><circle cx="47" cy="22" r="8" fill="#fff3e6"/><path d="M23 48h14v10c18 10 16 34 2 42H21C7 92 5 68 23 58z" fill="#3f6f8f"/>' },
@@ -120,7 +130,10 @@ function toHsl(hex) {
 }
 const hsl = (h, s, l) => `hsl(${Math.round(h)}, ${Math.round(Math.max(0, Math.min(1, s)) * 100)}%, ${Math.round(Math.max(0, Math.min(1, l)) * 100)}%)`;
 function tierCm() {
-  const tallest = Math.max(0, ...state.shelves.flat().map(i => i.type === 'divider' || i.flat ? 0 : i.cm || 0));
+  const tallest = Math.max(0, ...state.shelves.flatMap(row => {
+    const info = stackInfo(row);
+    return row.map((i, n) => i.type === 'divider' || i.flat ? 0 : (i.cm || 0) + (info[n].on ? info[n].lift : 0));
+  }));
   return Math.max(state.tier, Math.ceil(tallest) + 1);
 }
 function applyTheme() {
@@ -183,6 +196,11 @@ function itemEl(it) {
     if (openIds.has(it.id) && !it.flat) reopen(el, it);
   } else if (it.type === 'divider') {
     /* chỉ là tấm gỗ đứng */
+  } else if (DRAWN[it.kind]) {
+    el.classList.add(it.kind);
+    el.setAttribute('aria-label', DRAWN[it.kind].name);
+    el.style.width = `calc(var(--u) * ${widthCm(it).toFixed(2)})`;
+    el.append(drawnCanvas(it));
   } else if (it.kind === 'photo') {
     el.append(Object.assign(new Image(), { src: images[it.img] || '', alt: '' }));
   } else if (DECOR[it.kind]) {
@@ -195,7 +213,10 @@ function itemEl(it) {
 function render() {
   for (const id of [...openIds]) if (!find(id)) openIds.delete(id);
   applyTheme();
-  $('#shelves').replaceChildren(...state.shelves.flatMap(row => {
+  applyWall();
+  applyName();
+  const crown = crownElement();
+  $('#shelves').replaceChildren(...(crown ? [crown] : []), ...state.shelves.flatMap(row => {
     const s = document.createElement('section');
     s.className = 'shelf';
     s.append(...row.map(itemEl));
@@ -366,6 +387,8 @@ function openBook(it) {
   $('#fAuthor').value = it?.author || '';
   $('#fNote').value = it?.note || '';
   $('#fStatus').value = it?.status || '';
+  $('#fDoneAt').value = it?.doneAt || (it?.status === 'done' ? '' : today());
+  $('#rowDone').hidden = it?.status !== 'done';
   $('#fFlat').checked = !!it?.flat;
   $('#fHeight').value = it?.cm || 21;
   $('#fColor').value = it?.color || '#' + ['7a2e2e', '2f4b6e', '3f6244', 'b07a2a', '5b3f6b'][Math.random() * 5 | 0];
@@ -417,6 +440,7 @@ $('#dlgBook form').onsubmit = async e => {
     flat: $('#fFlat').checked,
     status: $('#fStatus').value
   });
+  it.doneAt = it.status === 'done' ? $('#fDoneAt').value : '';
   if (it.flat) openIds.delete(it.id);
   for (const key of ['spine', 'cover']) {
     const p = d[key];
@@ -432,17 +456,10 @@ $('#dlgBook form').onsubmit = async e => {
 
 let current;
 const fmt = n => String(Math.round(n * 10) / 10).replace('.', ',');
+let newPhoto = null;
 function openItem(id) {
   current = find(id);
-  if (current.type !== 'book') {
-    const div = current.type === 'divider';
-    $('#itemHeading').textContent = div ? 'Ngăn chia' : 'Vật trang trí';
-    $('#sizeLabel').textContent = div ? 'Độ dày' : 'Kích thước';
-    Object.assign($('#dSize'), div ? { min: .8, max: 5, step: .2 } : { min: 6, max: 33, step: .5 });
-    $('#dSize').value = current.cm || 1.6;
-    $('#dlgItem').showModal();
-    return;
-  }
+  if (current.type !== 'book') return openThing(current);
   const pic = images[current.cover] || images[current.spine];
   $('#vCover').hidden = !pic;
   if (pic) $('#vCover').src = pic;
@@ -458,7 +475,46 @@ $('#vFold').onclick = () => { $('#dlgView').close(); const el = document.querySe
 $('#vEdit').onclick = () => { $('#dlgView').close(); openBook(current); };
 $('#vDelete').onclick = () => { if (confirm(`Xoá “${current.title}”?`)) { $('#dlgView').close(); removeItem(current.id); } };
 $('#dDelete').onclick = () => { $('#dlgItem').close(); removeItem(current.id); };
-$('#dSave').onclick = () => { current.cm = +$('#dSize').value; $('#dlgItem').close(); save(); render(); };
+for (const [v, name] of Object.entries(WEATHER_NAMES)) $('#dWeather').append(new Option(name, v));
+for (const [v, name] of Object.entries(FRAME_NAMES)) $('#dFrame').append(new Option(name, v));
+function openThing(it) {
+  const k = it.kind, div = it.type === 'divider';
+  newPhoto = null;
+  $('#itemHeading').textContent = div ? 'Ngăn chia' : DRAWN[k]?.name || 'Vật trang trí';
+  $('#sizeLabel').textContent = div ? 'Độ dày' : k === 'window' || k === 'sign' ? 'Chiều cao' : 'Kích thước';
+  Object.assign($('#dSize'), div ? { min: .8, max: 5, step: .2 } : { min: k === 'sign' ? 4 : 6, max: 33, step: .5 });
+  $('#dSize').value = it.cm || 1.6;
+  $('#rowWidth').hidden = !(k === 'window' || k === 'sign');
+  $('#dWidth').value = it.wc || 20;
+  $('#rowText').hidden = !(k === 'sign' || k === 'frame');
+  $('#dText').value = it.text || '';
+  $('#rowMetal').hidden = k !== 'sign';
+  $('#dMetal').value = it.metal || 'wood';
+  $('#rowWeather').hidden = k !== 'window';
+  $('#dWeather').value = it.weather || 'auto';
+  $('#rowFrame').hidden = $('#rowPhoto').hidden = k !== 'frame';
+  $('#dFrame').value = it.frame || 'wood';
+  $('#dlgItem').showModal();
+}
+$('#dPhoto').onchange = async e => {
+  const res = await pickAndCrop(e.target, { max: 900 });
+  if (res) newPhoto = res;
+};
+$('#dSave').onclick = async () => {
+  const it = current, k = it.kind;
+  it.cm = +$('#dSize').value;
+  if (k === 'window' || k === 'sign') it.wc = +$('#dWidth').value;
+  if (k === 'sign' || k === 'frame') it.text = $('#dText').value.trim();
+  if (k === 'sign') it.metal = $('#dMetal').value;
+  if (k === 'window') it.weather = $('#dWeather').value;
+  if (k === 'frame') {
+    it.frame = $('#dFrame').value;
+    if (newPhoto) { it.img = await addImage(newPhoto.data); it.pr = newPhoto.ratio; }
+  }
+  $('#dlgItem').close();
+  await save(); await cleanImages(); render();
+};
+$('#phEdit').onclick = () => { $('#dlgPhoto').close(); openThing(current); };
 
 /* ---------- Trang trí ---------- */
 for (const [kind, d] of Object.entries(DECOR)) {
@@ -473,11 +529,41 @@ for (const [kind, d] of Object.entries(DECOR)) {
   b.onclick = () => { $('#dlgDecor').close(); place({ id: uid(), type: 'divider', cm: 1.6 }); };
   $('#decorList').prepend(b);
 }
+const ICONS = {
+  window: svg(80, '<rect x="6" y="8" width="68" height="84" fill="#8a5a33"/><rect x="13" y="15" width="54" height="68" fill="#8fcdf2"/><path d="M38 15h4v68h-4zM13 44h54v4H13z" fill="#8a5a33"/><circle cx="55" cy="29" r="7" fill="#ffe46b"/>'),
+  frame: svg(80, '<rect x="10" y="12" width="60" height="80" fill="#c8a04e"/><rect x="18" y="20" width="44" height="64" fill="#f7f2e7"/><circle cx="40" cy="44" r="10" fill="#d99a7a"/><path d="M24 80q16-30 32 0z" fill="#6c8a9b"/>'),
+  sign: svg(110, '<rect x="4" y="36" width="102" height="44" rx="8" fill="#b07c48"/><path d="M20 52h70v5H20zM30 64h50v4H30z" fill="#4a2d14"/>'),
+  jar: svg(60, '<rect x="18" y="4" width="24" height="12" fill="#b98a55"/><rect x="8" y="16" width="44" height="80" rx="12" fill="#cfeaf7"/><path d="M22 66l4 9 10 1-8 6 3 10-9-6-9 6 3-10-8-6 10-1zM38 50l3 6 7 1-5 4 2 7-7-4-6 4 2-7-5-4 7-1z" fill="#ffc933"/>')
+};
+for (const kind of ['jar', 'sign', 'frame', 'window']) {
+  const frame = kind === 'frame', b = document.createElement(frame ? 'label' : 'button');
+  b.className = 'tool';
+  b.innerHTML = ICONS[kind] + `<span>${NEW_NAMES[kind]}</span>`;
+  if (frame) {   // khung ảnh cần chọn ảnh trước
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', id: 'fFrame' });
+    input.onchange = async () => {
+      const res = await pickAndCrop(input, { max: 900 });
+      if (!res) return;
+      $('#dlgDecor').close();
+      place({ id: uid(), type: 'decor', kind, cm: 14, frame: 'wood', pr: res.ratio, img: await addImage(res.data) });
+    };
+    b.append(input);
+  } else {
+    b.type = 'button';
+    b.onclick = () => {
+      $('#dlgDecor').close();
+      const it = { id: uid(), type: 'decor', kind, ...DRAWN[kind].make() };
+      place(it);
+      if (kind !== 'jar') openItem(it.id);
+    };
+  }
+  $('#decorList').prepend(b);
+}
 $('#fDecor').onchange = async e => {
   const res = await pickAndCrop(e.target, { png: true, max: 600 });
   if (!res) return;
   $('#dlgDecor').close();
-  place({ id: uid(), type: 'decor', kind: 'photo', cm: 16, img: await addImage(res.data) });
+  place({ id: uid(), type: 'decor', kind: 'photo', cm: 16, pr: res.ratio, img: await addImage(res.data) });
 };
 
 /* ---------- Kéo thả ---------- */
@@ -495,6 +581,9 @@ $('#shelves').addEventListener('pointerdown', e => {
       ghost = el.cloneNode(true);
       ghost.classList.add('ghost');
       Object.assign(ghost.style, { width: box.width + 'px', height: box.height + 'px', margin: '0' });
+      ghost.querySelector('.front')?.classList.add('instant');
+      const from = el.querySelector('canvas');
+      if (from) ghost.querySelector('canvas').getContext('2d').drawImage(from, 0, 0);
       document.body.append(ghost);
       el.classList.add('dragging');
     }
@@ -522,6 +611,8 @@ $('#shelves').addEventListener('pointerdown', e => {
     if (!ghost) return;
     ghost.remove();
     el.classList.remove('dragging');
+    const moved = find(el.dataset.id);
+    if (moved.type === 'decor') moved.onStack = dropOnStack(el, ev.clientX, ev.clientY);
     state.shelves = [...document.querySelectorAll('.shelf')].map(r => [...r.children].map(c => find(c.dataset.id)));
     save(); applyStacks(); updateLights();
     justDragged = true;
@@ -531,6 +622,31 @@ $('#shelves').addEventListener('pointerdown', e => {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 });
+// Thả một món trang trí vào vùng phía trên chồng sách thì đặt nó lên đỉnh chồng
+function dropOnStack(el, x, y) {
+  for (const row of document.querySelectorAll('.shelf')) {
+    const rb = row.getBoundingClientRect();
+    if (y < rb.top || y > rb.bottom) continue;
+    let run = [];
+    for (const child of [...row.children, null]) {
+      if (child === el) continue;
+      const it = child && find(child.dataset.id);
+      if (it?.type === 'book' && it.flat) { run.push(child); continue; }
+      if (run.length) {
+        const boxes = run.map(c => c.getBoundingClientRect());
+        if (x >= Math.min(...boxes.map(b => b.left)) && x <= Math.max(...boxes.map(b => b.right))) {
+          const top = run[run.length - 1];
+          const above = top.nextElementSibling === el ? el.nextElementSibling : top.nextElementSibling;
+          if (above) find(above.dataset.id).onStack = false;
+          top.after(el);
+          return true;
+        }
+        run = [];
+      }
+    }
+  }
+  return false;
+}
 function buildFront(el, it, img, ratio) {
   el.querySelector('.front')?.remove();
   const front = document.createElement('div');
@@ -581,9 +697,16 @@ function activate(el) {
   const it = find(el.dataset.id);
   if (it.type === 'book' && !it.flat && !document.body.classList.contains('arrange')) {
     if (el.classList.contains('open')) openItem(it.id); else toggleBook(el);   // bìa đang mở: bấm để xem chi tiết / sửa
+  } else if (it.kind === 'jar' && !document.body.classList.contains('arrange')) openJar();
+  else if (it.kind === 'frame' && !document.body.classList.contains('arrange')) {
+    current = it;
+    $('#phImg').src = images[it.img] || '';
+    $('#phText').textContent = it.text || '';
+    $('#dlgPhoto').showModal();
   } else openItem(it.id);
 }
 $('#shelves').onclick = e => {
+  if (e.target.closest('.crown')) { $('#dlgMore').showModal(); return; }
   const x = e.target.closest('.x');
   if (x) return closeBook(x.closest('.item'));
   const el = e.target.closest('.item');
@@ -598,7 +721,6 @@ $('#btnDecor').onclick = () => $('#dlgDecor').showModal();
 $('#btnMore').onclick = () => $('#dlgMore').showModal();
 $('#btnArrange').onclick = () => {
   const on = document.body.classList.toggle('arrange');
-  document.querySelectorAll('.book.open').forEach(closeBook);
   $('#btnArrange').textContent = on ? 'Xong' : 'Sắp xếp';
   $('#hint').hidden = !on;
 };
@@ -613,23 +735,25 @@ for (const [id, [name, hex]] of Object.entries(WOODS)) {
   const b = document.createElement('button');
   b.type = 'button'; b.dataset.wood = id;
   b.innerHTML = `<i style="background-color:${hex}"></i><span>${name}</span>`;
-  b.onclick = () => { state.wood = id; save(); applyTheme(); };
+  b.onclick = () => { state.wood = id; save(); render(); };
   $('#woodList').append(b);
 }
 $('#mWoodCustom').oninput = e => { state.wood = 'custom'; state.woodColor = e.target.value; applyTheme(); };
-$('#mWoodCustom').onchange = save;
+$('#mWoodCustom').onchange = () => { save(); render(); };
 $('#mWidth').oninput = e => { state.width = +e.target.value; applyTheme(); };
 $('#mTier').oninput = e => { state.tier = +e.target.value; applyTheme(); };
 $('#mWidth').onchange = $('#mTier').onchange = save;
+const backedUp = () => { state.backedAt = Date.now(); save(); backupNote(); };
 $('#mExport').onclick = async () => {
   const name = `ke-sach-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([JSON.stringify({ app: 'ke-sach', state, images })], name, { type: 'application/json' });
   if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); } catch (e) { /* người dùng huỷ */ }
+    try { await navigator.share({ files: [file] }); backedUp(); } catch (e) { /* người dùng huỷ */ }
     return;
   }
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
   a.click();
+  backedUp();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 $('#mImport').onchange = async e => {
@@ -660,7 +784,14 @@ $('#mImport').onchange = async e => {
 function showStatus() {
   document.querySelectorAll('#vStatus button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === (current.status || '')));
 }
-function setStatus(it, status) { it.status = status; save(); render(); }
+function setStatus(it, status) {
+  if (status !== (it.status || '')) it.doneAt = status === 'done' ? today() : '';
+  it.status = status; save(); render();
+}
+$('#fStatus').onchange = () => {
+  $('#rowDone').hidden = $('#fStatus').value !== 'done';
+  if (!$('#fDoneAt').value) $('#fDoneAt').value = today();
+};
 document.querySelectorAll('#vStatus button').forEach(b => b.onclick = () => { setStatus(current, b.dataset.s); showStatus(); });
 
 /* ---------- Hôm nay đọc gì? ---------- */
@@ -793,18 +924,19 @@ function coverText(g, it, x, y, w, h) {
   lines.forEach((ln, i) => g.fillText(ln, x + w / 2, top + (i + .5) * fs * 1.25));
   if (it.author) { g.font = `${fs * .75}px Georgia, serif`; g.fillText(it.author, x + w / 2, top + lines.length * fs * 1.25 + fs); }
 }
-async function shelfImage({ from, count, format }) {
+async function shelfImage({ from, count, format, named }) {
   // Widget iPhone: lớn 338×354, vừa 338×158. Viền dày hơn để góc bo không cắt mất sách.
   const edge = format === 'auto' ? 24 : 40, bd = 22, tier = tierCm(), opened = new Set(openIds);
+  const crownH = named && state.name ? (format === 'wide' ? 66 : 92) : 0;
   let W = 1050, H, rowH;
   if (format === 'auto') {
     const ppc = Math.min(24, (W - edge * 2) / state.width);
     W = Math.round(ppc * state.width + edge * 2);
     rowH = tier * ppc + bd + 12;
-    H = Math.round(rowH * count + edge * (count + 1));
+    H = Math.round(rowH * count + edge * (count + 1) + crownH);
   } else {
     H = format === 'square' ? 1100 : 490;
-    rowH = (H - edge * (count + 1)) / count;
+    rowH = (H - crownH - edge * (count + 1)) / count;
   }
   const rows = Array.from({ length: count }, (_, i) => state.shelves[from + i] || []);
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
@@ -826,14 +958,16 @@ async function shelfImage({ from, count, format }) {
         }
         return { it, w: Math.max(2.4, it.cm * (it.ratio || .16)), img: images[it.spine] && await picture(images[it.spine]), pre: 0, gap: .3 };
       }
+      const st = info[i], at = st.on ? { pre: st.ml, lift: st.lift, gap: st.mr + .3 } : { pre: .65, gap: .95 };
+      if (DRAWN[it.kind]) return { it, drawn: true, pic: it.img && await pictureOf(it.img), w: widthCm(it), ...at };
       if (it.kind === 'photo') {
         const img = images[it.img] && await picture(images[it.img]);
-        return { it, img, w: img ? it.cm * img.width / img.height : 0, pre: .65, gap: .95 };
+        return { it, img, w: img ? it.cm * img.width / img.height : 0, ...at };
       }
       const d = DECOR[it.kind];
       if (!d) return { it, w: 0, pre: 0, gap: 0 };
       const src = svg(d.w, d.body).replace('<svg ', `<svg width="${d.w * 6}" height="600" `);
-      return { it, w: it.cm * d.w / 100, img: await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)), pre: .65, gap: .95 };
+      return { it, w: it.cm * d.w / 100, img: await picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)), ...at };
     }));
     return parts;
   }));
@@ -848,19 +982,31 @@ async function shelfImage({ from, count, format }) {
     g.fillRect(x, y, w, h);
   };
   if (night) { g.fillStyle = '#000a'; g.fillRect(0, 0, W, H); }
+  if (crownH) {
+    const pw = Math.min(inner * .7, 640), ph = crownH - 20, plate = Object.assign(document.createElement('canvas'), { width: pw, height: ph });
+    drawPlaque(plate.getContext('2d'), pw, ph, state.name, state.plaque);
+    g.drawImage(plate, (W - pw) / 2, edge * .6);
+  }
+  const tile = paperTile(state.paper);
+  const screenU = parseFloat(css('--u')) || 7;
   // Ảnh làm widget: bo góc lòng kệ chạy song song với góc bo của widget
   const lamps = [];
   g.save();
   if (format !== 'auto' && g.roundRect) {
     g.beginPath();
-    g.roundRect(edge, edge, inner, H - edge * 2, 48);
+    g.roundRect(edge, edge + crownH, inner, H - edge * 2 - crownH, 48);
     g.clip();
   }
   for (let n = 0; n < count; n++) {
-    const top = edge + n * (rowH + edge), floor = top + rowH - bd;
-    board(g, edge, top, inner, rowH, css('--back'));
+    const top = edge + crownH + n * (rowH + edge), floor = top + rowH - bd;
+    if (tile) {   // giấy dán lưng tủ, cùng cỡ hoạ tiết như trên màn hình
+      const p = g.createPattern(tile, 'repeat'), k = u / screenU * 120 / tile.width;
+      p.setTransform?.(new DOMMatrix([k, 0, 0, k, edge, top]));
+      g.fillStyle = p; g.fillRect(edge, top, inner, rowH);
+    } else board(g, edge, top, inner, rowH, css('--back'));
     const shade = g.createLinearGradient(0, top, 0, top + rowH * .3);
-    shade.addColorStop(0, '#000a'); shade.addColorStop(1, '#0000');
+    shade.addColorStop(0, tile ? '#0007' : '#000a'); shade.addColorStop(1, '#0000');
+    if (night && tile) { g.fillStyle = '#150a0288'; g.fillRect(edge, top, inner, rowH); }
     g.fillStyle = shade; g.fillRect(edge, top, inner, rowH * .3);
     if (night) {   // ánh đèn trên lưng tủ
       g.save();
@@ -909,8 +1055,12 @@ async function shelfImage({ from, count, format }) {
           const sh = g.createLinearGradient(x, 0, x + w, 0);
           [[0, '#0003'], [.04, '#ffffff22'], [.06, '#0002'], [.11, '#0000'], [.94, '#0000'], [1, '#0001']].forEach(a => sh.addColorStop(...a));
           g.fillStyle = sh; g.fillRect(x, y, w, h);
+        } else if (p.drawn) {
+          const art = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+          DRAWN[it.kind].draw(art.getContext('2d'), art.width, art.height, it, performance.now() / 1000, p.pic);
+          g.save(); g.shadowColor = '#0008'; g.shadowBlur = 12; g.shadowOffsetX = 6; g.drawImage(art, x, y, w, h); g.restore();
         } else if (p.img && it.type !== 'book') {   // vật trang trí 3D: bóng chạm sàn và bóng đổ
-          g.save(); g.translate(x + w / 2, floor - 2); g.scale(1, .13);
+          g.save(); g.translate(x + w / 2, y + h - 2); g.scale(1, .13);
           const r = g.createRadialGradient(0, 0, 1, 0, 0, w * .62);
           r.addColorStop(0, '#000b'); r.addColorStop(1, '#0000');
           g.fillStyle = r; g.fillRect(-w, -w, w * 2, w * 2); g.restore();
@@ -968,7 +1118,7 @@ async function showShot() {
   const my = ++shotToken;
   $('#sSave').disabled = true;
   const format = $('#sFormat').value;
-  const c = await shelfImage({ from: +$('#sFrom').value - 1, count: +$('#sCount').value, format });
+  const c = await shelfImage({ from: +$('#sFrom').value - 1, count: +$('#sCount').value, format, named: $('#sName').checked });
   const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
   if (my !== shotToken) return;   // đã có lựa chọn mới hơn, bỏ kết quả cũ
   $('#sImg').src = c.toDataURL('image/png');
@@ -976,9 +1126,9 @@ async function showShot() {
   shotFile = new File([blob], 'ke-sach.png', { type: 'image/png' });
   $('#sSave').disabled = false;
 }
-$('#mShot').onclick = () => { $('#dlgMore').close(); fillShotOptions(); $('#dlgShot').showModal(); showShot(); };
+$('#mShot').onclick = () => { $('#dlgMore').close(); $('#sName').closest('label').hidden = !state.name; fillShotOptions(); $('#dlgShot').showModal(); showShot(); };
 $('#sFrom').onchange = () => { fillCount(+$('#sCount').value); showShot(); };
-$('#sCount').onchange = $('#sFormat').onchange = showShot;
+$('#sCount').onchange = $('#sFormat').onchange = $('#sName').onchange = showShot;
 $('#sSave').onclick = async () => {
   if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [shotFile] })) {
     try { await navigator.share({ files: [shotFile] }); } catch (e) { /* người dùng huỷ */ }
@@ -989,19 +1139,3 @@ $('#sSave').onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 
-(async () => {
-  try {
-    db = await openDB();
-    const t = db.transaction(['state', 'images']);
-    const [s, keys, vals] = await Promise.all([
-      req(t.objectStore('state').get('main')),
-      req(t.objectStore('images').getAllKeys()),
-      req(t.objectStore('images').getAll())
-    ]);
-    if (s) state = Object.assign({ width: 143, tier: 34 }, s);
-    keys.forEach((k, i) => images[k] = vals[i]);
-  } catch (e) { alert('Trình duyệt không cho lưu dữ liệu. Đừng dùng chế độ ẩn danh.'); }
-  render();
-  navigator.storage?.persist?.();
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
-})();

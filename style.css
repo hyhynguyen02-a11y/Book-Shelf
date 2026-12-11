@@ -13,7 +13,7 @@ button,.pick{cursor:pointer}
 .danger{color:#a11}
 #hint{margin:10px 14px 0;font-size:14px}
 main{max-width:calc(var(--sw)*var(--u));margin:16px auto 40px;padding:12px 12px 0;background:var(--grain) 0 0/360px 90px,var(--edge);border-radius:10px;box-shadow:inset 0 0 0 1px #0003,0 8px 20px #0003}
-.shelf{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;overflow-y:hidden;height:calc(var(--sh)*var(--u) - 12px);padding:0 10px;background:linear-gradient(0deg,#0007,#0000 14%),linear-gradient(#000a,#0000 40%),linear-gradient(90deg,#0007,#0000 9%,#0000 91%,#0007),var(--grain) 40px 25px/480px 120px,var(--back);box-shadow:inset 0 -3px 4px #0004}
+.shelf{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;overflow-y:hidden;height:calc(var(--sh)*var(--u) - 12px);padding:0 10px;background:linear-gradient(0deg,#0007,#0000 14%),linear-gradient(#000a,#0000 40%),linear-gradient(90deg,#0007,#0000 9%,#0000 91%,#0007),var(--wall,var(--back));box-shadow:inset 0 -3px 4px #0004}
 .board{height:16px;margin-bottom:12px;background:linear-gradient(#fff5,#0000 35%,#0004),var(--grain) 90px 0/360px 90px,var(--wood);box-shadow:0 6px 10px #0006}
 .item{flex:none;height:calc(var(--cm)*var(--u));position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;scroll-margin-top:120px}
 .item img,.item svg{display:block;height:100%;width:100%;pointer-events:none}
@@ -105,7 +105,7 @@ body.night header{filter:brightness(.75)}
 body.night main{overflow:hidden}
 /* hệ tủ có đèn: khung tối, mỗi tầng một dải LED hắt từ trên xuống */
 body.night main{background:linear-gradient(#000a,#000a),var(--grain) 0 0/360px 90px,var(--edge);box-shadow:inset 0 0 0 1px #ffb85a22,0 0 34px #ff9a3022,0 10px 24px #000a}
-body.night .shelf{background:radial-gradient(120% 75% at 50% 0,rgba(255,184,92,.62),rgba(255,138,44,.3) 45%,rgba(255,112,24,0) 100%),linear-gradient(90deg,#0009,#0000 9%,#0000 91%,#0009),linear-gradient(0deg,#0007,#0000 45%),var(--grain) 40px 25px/480px 120px,var(--back);box-shadow:inset 0 2px 0 #ffd592,inset 0 5px 5px #ffac4e99,inset 0 18px 22px -4px #ff8c2c66}
+body.night .shelf{background:radial-gradient(120% 75% at 50% 0,rgba(255,184,92,.62),rgba(255,138,44,.3) 45%,rgba(255,112,24,0) 100%),linear-gradient(90deg,#0009,#0000 9%,#0000 91%,#0009),linear-gradient(0deg,#0007,#0000 45%),var(--wall,var(--back));box-shadow:inset 0 2px 0 #ffd592,inset 0 5px 5px #ffac4e99,inset 0 18px 22px -4px #ff8c2c66}
 body.night .board{background:linear-gradient(#ffb45e77,#0000 22%),linear-gradient(#0006,#000a),var(--grain) 90px 0/360px 90px,var(--wood)}
 body.night .divider{background:linear-gradient(#ff9c4440,#0000 40%),linear-gradient(#0007,#0007),var(--grain) 0 0/360px 90px,var(--wood)}
 body.night .book:not(.open),body.night .front{filter:brightness(.9) saturate(1.05)}
@@ -119,3 +119,42 @@ body.night .decor{filter:brightness(.92) sepia(.15) drop-shadow(5px 2px 5px #000
 @keyframes flicker{20%{opacity:.82}45%{opacity:1}60%{opacity:.74}80%{opacity:.94}}
 @keyframes flame{30%{transform:translate(-48%,-54%) scale(1.12,1.25)}65%{transform:translate(-52%,-48%) scale(.9)}}
 @media(prefers-reduced-motion:reduce){.item.picked,.glow.flicker,.flame.flicker{animation:none}}
+/* khi có giấy dán */
+body.papered .shelf{background:linear-gradient(0deg,#0004,#0000 12%),linear-gradient(#0007,#0000 24%),linear-gradient(90deg,#0004,#0000 6%,#0000 94%,#0004),var(--wall)}
+body.night.papered .shelf{background:radial-gradient(120% 75% at 50% 0,rgba(255,184,92,.5),rgba(255,138,44,.24) 45%,rgba(255,112,24,0) 100%),linear-gradient(90deg,#0009,#0000 9%,#0000 91%,#0009),linear-gradient(0deg,#0007,#0000 45%),linear-gradient(#150a0288,#150a0288),var(--wall)}
+/* món tự vẽ */
+.item canvas{display:block;width:100%;height:100%;pointer-events:none}
+.decor.stacked{margin:0;z-index:1}
+.decor.window{filter:drop-shadow(3px 3px 5px #0008)}
+.decor.window::before,.decor.sign.stacked::before{display:none}
+body.night .decor.window{filter:brightness(.95) drop-shadow(0 0 7px #ffc47a55)}
+/* tiêu đề và bảng tên */
+h1{max-width:38vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.crown{display:flex;justify-content:center;padding:0 0 10px;cursor:pointer}
+.crown canvas{filter:drop-shadow(0 3px 4px #0007)}
+body.night .crown canvas{filter:brightness(.8) drop-shadow(0 0 8px #ffb45e66)}
+@media(max-width:600px){nav{gap:5px;flex-wrap:nowrap;width:100%}nav button{flex:auto;padding:8px 4px;font-size:14px;white-space:nowrap}}
+/* chọn giấy dán, thêm đồ */
+#paperList{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 10px}
+#paperList button{padding:5px 3px;font-size:11px;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:4px}
+#paperList i{display:block;width:100%;height:34px;border-radius:5px;box-shadow:inset 0 0 0 1px #0003}
+#paperList button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+#decorList .tool{height:84px;padding:6px;font-size:12px;display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--paper);cursor:pointer}
+#decorList label.tool{margin:0}
+#decorList .tool input{position:absolute;width:1px;height:1px;opacity:0}
+/* nhật ký, lọ sao, ảnh */
+h3{margin:14px 0 6px;font-size:16px}
+.bar{height:12px;border-radius:6px;background:#0001;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.entries{list-style:none;margin:10px 0 0;padding:0}
+.entries li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid #0001}
+.entries div{flex:1;min-width:0}
+.entries small{color:var(--mute)}
+.entries p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.entries button{padding:2px 9px}
+#starDrawn{padding:10px 12px;border-radius:10px;background:#ffd54a33;white-space:pre-wrap}
+#phImg{display:block;max-width:100%;max-height:70dvh;margin:auto}
+#phText{text-align:center;font-family:Georgia,serif}
+.check input{display:inline!important;width:auto!important;margin:0 6px 0 0!important}
+#btnMore{position:relative}
+#btnMore.due::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#e5533d}
