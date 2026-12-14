@@ -595,6 +595,22 @@ $('#logAdd').onclick = () => {
 $('#btnJournal').onclick = () => openJournal();
 $('#vLog').onclick = () => { $('#dlgView').close(); openJournal(current.id); };
 
+/* ---------- Nhớ cách bạn đang xem kệ (đêm/ngày, bìa đang mở, chế độ mở hết bìa, vị trí cuộn) ---------- */
+const VIEW_KEY = 'ke-sach-view';
+let lastView = '';
+function writeView() {
+  try {
+    const v = {
+      night: !!state.night, open: [...openIds], search: $('#search').value, y: Math.round(scrollY),
+      rows: [...document.querySelectorAll('.shelf')].map(r => Math.round(r.scrollLeft)),
+      show: show.on ? { filter: show.filter, saved: [...(show.saved || [])], bar: !$('#showBar').hidden } : null
+    };
+    const s = JSON.stringify(v);
+    if (s !== lastView) { localStorage.setItem(VIEW_KEY, s); lastView = s; }
+  } catch (e) { /* trình duyệt không cho lưu: bỏ qua */ }
+}
+function readView() { try { return JSON.parse(localStorage.getItem(VIEW_KEY)); } catch (e) { return null; } }
+
 /* ---------- Khởi động ---------- */
 (async () => {
   try {
@@ -611,7 +627,26 @@ $('#vLog').onclick = () => { $('#dlgView').close(); openJournal(current.id); };
       if (it.kind === 'photo' && !it.pr) { const img = await pictureOf(it.img); if (img) it.pr = img.width / img.height; }
     }
   } catch (e) { alert('Trình duyệt không cho lưu dữ liệu. Đừng dùng chế độ ẩn danh.'); }
+  const view = readView();
+  if (view) {
+    if (typeof view.night === 'boolean') state.night = view.night;
+    openIds = new Set(Array.isArray(view.open) ? view.open : []);
+    $('#search').value = view.search || '';
+    if (view.show && FILTER_NAMES[view.show.filter] !== undefined) {
+      show.on = true; show.filter = view.show.filter; show.saved = new Set(view.show.saved || []);
+    }
+  }
   render();
+  if (show.on) {
+    $('#showFilter').value = show.filter; $('#showBar').hidden = !view.show.bar; $('#btnShow').classList.add('on'); showText();
+  }
+  if (view) {   // trả về đúng chỗ đang cuộn, thử lại một lần sau khi bìa mở xong
+    const back = () => { scrollTo(0, view.y || 0); document.querySelectorAll('.shelf').forEach((r, i) => { r.scrollLeft = (view.rows || [])[i] || 0; }); };
+    requestAnimationFrame(back); setTimeout(back, 400);
+    setTimeout(() => { writeView(); setInterval(writeView, 1000); }, 900);
+  } else setInterval(writeView, 1000);
+  addEventListener('pagehide', writeView);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) writeView(); });
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 })();
