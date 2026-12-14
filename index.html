@@ -15,6 +15,7 @@
   <h1 id="title">Kệ Sách</h1>
   <input id="search" type="search" placeholder="Tìm sách…">
   <button id="btnPick" title="Hôm nay đọc gì?" aria-label="Hôm nay đọc gì?">🎲</button>
+  <button id="btnShow" title="Mở / thu bìa sách" aria-label="Mở hoặc thu bìa sách">📖</button>
   <button id="btnNight" title="Chế độ ban đêm" aria-label="Chế độ ban đêm">🌙</button>
   <nav>
     <button id="btnBook" class="primary">+ Sách</button>
@@ -24,8 +25,20 @@
     <button id="btnMore">Khác</button>
   </nav>
 </header>
-<p id="hint" hidden>Kéo sách hoặc đồ trang trí để đổi chỗ. Chạm vào một món để xem, sửa hoặc xoá. Bấm “Xong” khi hoàn tất.</p>
+<p id="hint" hidden>Kéo sách hoặc đồ trang trí để đổi chỗ. Kéo nút ⠿ hoặc bấm ▲ ▼ để đổi chỗ cả tầng. Chạm vào một món để xem, sửa hoặc xoá. Bấm “Xong” khi hoàn tất.</p>
 <main id="shelves"></main>
+
+<div id="showBar" class="bar-fixed" hidden>
+  <p id="showText"></p>
+  <div><select id="showFilter" aria-label="Chọn sách để mở bìa"><option value="*">Tất cả sách</option><option value="">Chưa đọc</option><option value="reading">Đang đọc</option><option value="done">Đã đọc</option></select><button id="showEnd" class="primary">Thu lại</button></div>
+</div>
+
+<div id="selBar" class="bar-fixed" hidden>
+  <p id="selText"></p>
+  <div><select id="selQuick" aria-label="Chọn nhanh"><option value="">Chọn nhanh…</option><option value="*">Tất cả sách</option><option value="unread">Chưa đọc</option><option value="reading">Đang đọc</option><option value="done">Đã đọc</option><option value="none">Bỏ chọn hết</option></select></div>
+  <div class="range">Cao từ <input type="number" id="hMin" min="10" max="33" step="0.5" value="18" inputmode="decimal"> đến <input type="number" id="hMax" min="10" max="33" step="0.5" value="28" inputmode="decimal"> cm</div>
+  <div><button id="selUndo" hidden>Hoàn tác</button><button id="selRandom" class="primary">🎲 Random cao</button><button id="selDone">Xong</button></div>
+</div>
 
 <dialog id="dlgBook"><form method="dialog">
   <h2 id="bookHeading">Thêm sách</h2>
@@ -127,6 +140,8 @@
 
 <dialog id="dlgMore">
   <h2>Khác</h2>
+  <button id="mSelect">Chọn nhiều sách (random chiều cao…)</button>
+  <p class="small">Mẹo: nhấn giữ một cuốn sách hoặc đồ vật rồi kéo để chuyển chỗ, kể cả sang tầng khác.</p>
   <button id="mAddShelf">Thêm một tầng kệ</button>
   <button id="mDelShelf">Bỏ tầng trống cuối cùng</button>
   <label>Tên kệ (khắc lên bảng)<input id="mName" maxlength="30" placeholder="Ví dụ: Góc nhỏ của tôi"></label>

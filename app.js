@@ -5,19 +5,31 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const DEFS = '<defs><filter id="b3" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur in="SourceAlpha" stdDeviation="3" result="bl"/><feDiffuseLighting in="bl" surfaceScale="5" diffuseConstant="1.15" lighting-color="#fff" result="df"><feDistantLight azimuth="225" elevation="60"/></feDiffuseLighting><feComposite in="df" in2="SourceAlpha" operator="in" result="d2"/><feComposite in="SourceGraphic" in2="d2" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="lit"/><feSpecularLighting in="bl" surfaceScale="5" specularConstant=".7" specularExponent="24" lighting-color="#fff" result="sp"><fePointLight x="-25" y="-35" z="80"/></feSpecularLighting><feComposite in="sp" in2="SourceAlpha" operator="in" result="hl"/><feComposite in="lit" in2="hl" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/></filter></defs>';
 const svg = (w, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 100" preserveAspectRatio="xMidYMax meet">${DEFS}<g filter="url(#b3)">${body}</g></svg>`;
 // Sách nằm ngang: các cuốn liền nhau xếp chồng lên
+// Chế độ "mở hết bìa": sách khớp bộ lọc được dựng đứng và mở bìa, đồ đặt trên chồng sách tạm ẩn
+const show = { on: false, filter: '*', saved: null, run: 0 };
+const wanted = it => !!it && it.type === 'book' && show.on && (show.filter === '*' || (it.status || '') === show.filter);
+const isFlat = it => !!it && it.type === 'book' && !!it.flat && !wanted(it);
 function stackInfo(items) {
-  const out = []; let run = null;
+  const out = []; let run = null, base = null;   // run: chồng đang thấy; base: chồng gốc (kể cả sách đã dựng lên)
   for (const it of items) {
-    if (it && it.type === 'book' && it.flat) {
+    const lying = it && it.type === 'book' && it.flat;
+    if (lying && !wanted(it)) {
       const k = run ? run.n : 0, off = [0, .5, -.4, .3, -.3][k % 5], t = it.cm * (it.ratio || .16);
       out.push(run ? { ml: -run.w - .3 + off - run.off, lift: run.lift } : { ml: 0, lift: 0 });
       run = { w: it.cm, off, lift: (run ? run.lift : 0) + t, n: k + 1 };
-    } else if (it && it.type === 'decor' && it.onStack && run) {
-      // đứng giữa trên đỉnh chồng; chừa lề phải để món sau không đè vào sách
-      const spare = Math.max(0, (run.w - widthCm(it)) / 2);
-      out.push({ ml: spare - run.off - run.w - .3, mr: spare, lift: run.lift, on: true });
-      run = null;
-    } else { out.push({ ml: 0, lift: 0 }); run = null; }
+      base = base || { up: false };
+    } else if (lying) {   // sách nằm được dựng lên
+      out.push({ ml: 0, lift: 0 });
+      run = null; base = base || { up: false }; base.up = true;
+    } else if (it && it.type === 'decor' && it.onStack && base) {
+      if (base.up) out.push({ ml: 0, lift: 0, hide: true });
+      else {
+        // đứng giữa trên đỉnh chồng; chừa lề phải để món sau không đè vào sách
+        const spare = Math.max(0, (run.w - widthCm(it)) / 2);
+        out.push({ ml: spare - run.off - run.w - .3, mr: spare, lift: run.lift, on: true });
+      }
+      run = null; base = null;
+    } else { out.push({ ml: 0, lift: 0 }); run = null; base = null; }
   }
   return out;
 }
@@ -29,6 +41,7 @@ function applyStacks() {
       e.style.marginBottom = info[i].lift ? `calc(var(--u)*${info[i].lift.toFixed(2)})` : '';
       e.style.marginRight = info[i].on ? `calc(var(--u)*${info[i].mr.toFixed(2)})` : '';
       e.classList.toggle('stacked', !!info[i].on);
+      e.classList.toggle('gone', !!info[i].hide);
     });
   });
 }
@@ -161,7 +174,7 @@ const hsl = (h, s, l) => `hsl(${Math.round(h)}, ${Math.round(Math.max(0, Math.mi
 function tierCm() {
   const tallest = Math.max(0, ...state.shelves.flatMap(row => {
     const info = stackInfo(row);
-    return row.map((i, n) => i.type === 'divider' || i.flat ? 0 : (i.cm || 0) + (info[n].on ? info[n].lift : 0));
+    return row.map((i, n) => i.type === 'divider' || isFlat(i) || info[n].hide ? 0 : (i.cm || 0) + (info[n].on ? info[n].lift : 0));
   }));
   return Math.max(state.tier, Math.ceil(tallest) + 1);
 }
@@ -205,7 +218,7 @@ function textColor(hex) {
 }
 function itemEl(it) {
   const el = document.createElement('div');
-  el.className = 'item ' + (it.type === 'book' ? 'book' + (it.flat ? ' flat' : '') : it.type === 'divider' ? 'divider' : 'decor');
+  el.className = 'item ' + (it.type === 'book' ? 'book' + (isFlat(it) ? ' flat' : '') : it.type === 'divider' ? 'divider' : 'decor');
   el.dataset.id = it.id;
   el.style.setProperty('--cm', it.cm || 1.6);
   el.tabIndex = 0;
@@ -223,7 +236,7 @@ function itemEl(it) {
       s.style.color = textColor(it.color);
       el.append(s);
     }
-    if (openIds.has(it.id) && !it.flat) reopen(el, it);
+    if (openIds.has(it.id) && !isFlat(it)) reopen(el, it);
   } else if (it.type === 'divider') {
     /* chỉ là tấm gỗ đứng */
   } else if (DRAWN[it.kind]) {
@@ -241,19 +254,22 @@ function itemEl(it) {
   return el;
 }
 function render() {
-  for (const id of [...openIds]) if (!find(id)) openIds.delete(id);
+  for (const id of [...openIds]) { const it = find(id); if (!it || isFlat(it)) openIds.delete(id); }
   applyTheme();
   applyWall();
   applyName();
   const crown = crownElement();
-  $('#shelves').replaceChildren(...(crown ? [crown] : []), ...state.shelves.flatMap(row => {
+  $('#shelves').replaceChildren(...(crown ? [crown] : []), ...state.shelves.flatMap((row, n) => {
     const s = document.createElement('section');
     s.className = 'shelf';
+    s.dataset.tier = n;
     s.append(...row.map(itemEl));
     return [s, Object.assign(document.createElement('div'), { className: 'board' })];
   }));
   applyStacks();
   applySearch();
+  applySel();
+  paintTierBars();
 }
 const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 function applySearch() {
@@ -610,47 +626,68 @@ $('#fDecor').onchange = async e => {
 };
 
 /* ---------- Kéo thả ---------- */
-let justDragged = false;
+// Chuột: kéo là đi. Cảm ứng: nhấn giữ khoảng 0,4 giây rồi kéo (hoặc kéo ngay khi đang bật "Sắp xếp").
+let justDragged = false, dragLock = false;
+document.addEventListener('touchmove', e => { if (dragLock && e.cancelable) e.preventDefault(); }, { passive: false });
+$('#shelves').addEventListener('contextmenu', e => { if (e.target.closest('.item')) e.preventDefault(); });
 $('#shelves').addEventListener('pointerdown', e => {
-  const el = e.target.closest('.item');
-  if (!el || !document.body.classList.contains('arrange') || e.button) return;
-  e.preventDefault();
+  const el = e.target.closest('.item'), cls = document.body.classList;
+  if (!el || e.button || show.on || cls.contains('select') || e.target.closest('.x')) return;
+  const hold = e.pointerType !== 'mouse' && !cls.contains('arrange');
+  if (!hold) e.preventDefault();
   const box = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
-  let ghost;
-  const move = ev => {
-    if (ev.pointerId !== e.pointerId) return;
-    if (!ghost) {
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
-      ghost = el.cloneNode(true);
-      ghost.classList.add('ghost');
-      Object.assign(ghost.style, { width: box.width + 'px', height: box.height + 'px', margin: '0' });
-      ghost.querySelector('.front')?.classList.add('instant');
-      const from = el.querySelector('canvas');
-      if (from) ghost.querySelector('canvas').getContext('2d').drawImage(from, 0, 0);
-      document.body.append(ghost);
-      el.classList.add('dragging');
-    }
-    ghost.style.left = box.left + ev.clientX - sx + 'px';
-    ghost.style.top = box.top + ev.clientY - sy + 'px';
-    if (ev.clientY < 110) scrollBy(0, -12);
-    if (ev.clientY > innerHeight - 60) scrollBy(0, 12);
-    const row = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.shelf');
+  let ghost, timer, tick, lastX = sx, lastY = sy;
+  const begin = () => {
+    ghost = el.cloneNode(true);
+    ghost.classList.add('ghost');
+    Object.assign(ghost.style, { width: box.width + 'px', height: box.height + 'px', margin: '0', left: box.left + 'px', top: box.top + 'px' });
+    ghost.querySelector('.front')?.classList.add('instant');
+    const from = el.querySelector('canvas');
+    if (from) ghost.querySelector('canvas').getContext('2d').drawImage(from, 0, 0);
+    document.body.append(ghost);
+    el.classList.add('dragging');
+    dragLock = true;
+    navigator.vibrate?.(12);
+    tick = setInterval(follow, 30);   // vẫn cuộn tiếp khi ngón tay đứng yên sát mép
+  };
+  const follow = () => {
+    ghost.style.left = box.left + lastX - sx + 'px';
+    ghost.style.top = box.top + lastY - sy + 'px';
+    if (lastY < 110) scrollBy(0, -12);
+    if (lastY > innerHeight - 60) scrollBy(0, 12);
+    const row = document.elementFromPoint(lastX, lastY)?.closest('.shelf');
     if (!row) return;
     const rb = row.getBoundingClientRect();
-    if (ev.clientX > rb.right - 30) row.scrollLeft += 10;
-    if (ev.clientX < rb.left + 30) row.scrollLeft -= 10;
+    if (lastX > rb.right - 30) row.scrollLeft += 10;
+    if (lastX < rb.left + 30) row.scrollLeft -= 10;
     const next = [...row.children].find(c => {
       if (c === el) return false;
       const b = c.getBoundingClientRect();
-      return ev.clientX < b.left + b.width / 2;
-    });
-    row.insertBefore(el, next || null);
+      return lastX < b.left + b.width / 2;
+    }) || null;
+    if (el.parentElement !== row || el.nextElementSibling !== next) row.insertBefore(el, next);
   };
-  const end = ev => {
-    if (ev.pointerId !== e.pointerId) return;
+  const stop = () => {
+    clearTimeout(timer); clearInterval(tick);
     removeEventListener('pointermove', move);
     removeEventListener('pointerup', end);
     removeEventListener('pointercancel', end);
+  };
+  const move = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    lastX = ev.clientX; lastY = ev.clientY;
+    if (!ghost) {
+      const far = Math.hypot(lastX - sx, lastY - sy);
+      if (hold) { if (far > 10) stop(); return; }   // ngón tay đã trượt đi: là cuộn trang, không phải kéo
+      if (far < 6) return;
+      begin();
+    }
+    follow();
+  };
+  const end = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    stop();
+    dragLock = false;
     if (!ghost) return;
     ghost.remove();
     el.classList.remove('dragging');
@@ -661,10 +698,88 @@ $('#shelves').addEventListener('pointerdown', e => {
     justDragged = true;
     setTimeout(() => justDragged = false, 50);
   };
+  if (hold) timer = setTimeout(() => { if (Math.hypot(lastX - sx, lastY - sy) <= 10) begin(); }, 380);
   addEventListener('pointermove', move);
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 });
+
+/* ---------- Đổi chỗ các tầng ---------- */
+function moveTier(from, to) {
+  if (to < 0 || to >= state.shelves.length || from === to) return;
+  const order = state.shelves.map((_, n) => n);
+  order.splice(to, 0, ...order.splice(from, 1));
+  applyOrder(order);
+}
+function applyOrder(order) {   // order[vị trí mới] = vị trí cũ
+  if (order.every((o, n) => o === n)) return placeTierBars();
+  if (state.strings) {   // dây đèn đi theo tầng của nó
+    const next = {};
+    order.forEach((o, n) => { if (state.strings[o]) next[n] = state.strings[o]; });
+    state.strings = next;
+  }
+  state.shelves = order.map(o => state.shelves[o]);
+  save(); render();
+}
+function placeTierBars() {
+  const main = $('#shelves');
+  main.querySelectorAll('.tierbar').forEach(bar => {
+    const shelf = main.querySelector(`.shelf[data-tier="${bar.dataset.tier}"]`);
+    if (shelf) Object.assign(bar.style, { left: shelf.offsetLeft + 8 + 'px', top: shelf.offsetTop + 8 + 'px' });
+  });
+}
+function paintTierBars() {
+  const main = $('#shelves');
+  main.querySelectorAll('.tierbar').forEach(n => n.remove());
+  if (!document.body.classList.contains('arrange')) return;
+  const total = state.shelves.length;
+  for (let i = 0; i < total; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'tierbar'; bar.dataset.tier = i;
+    const up = Object.assign(document.createElement('button'), { type: 'button', textContent: '▲', title: 'Đưa tầng này lên', disabled: i === 0 }),
+      down = Object.assign(document.createElement('button'), { type: 'button', textContent: '▼', title: 'Đưa tầng này xuống', disabled: i === total - 1 }),
+      grip = Object.assign(document.createElement('span'), { className: 'grip', textContent: '⠿ Tầng ' + (i + 1), title: 'Kéo để đổi chỗ tầng' });
+    up.onclick = () => moveTier(i, i - 1);
+    down.onclick = () => moveTier(i, i + 1);
+    bar.append(up, grip, down);
+    main.append(bar);
+  }
+  placeTierBars();
+}
+window.addEventListener('resize', placeTierBars);
+$('#shelves').addEventListener('pointerdown', e => {
+  const grip = e.target.closest('.grip');
+  if (!grip || e.button) return;
+  e.preventDefault();
+  const main = $('#shelves'), tier = grip.parentElement.dataset.tier;
+  const section = main.querySelector(`.shelf[data-tier="${tier}"]`), board = section.nextElementSibling;
+  section.classList.add('dragging'); board.classList.add('dragging');
+  dragLock = true;
+  let lastY = e.clientY, tick;
+  const follow = () => {
+    if (lastY < 110) scrollBy(0, -12);
+    if (lastY > innerHeight - 60) scrollBy(0, 12);
+    const others = [...main.querySelectorAll('.shelf')].filter(s => s !== section);
+    const at = others.filter(s => { const r = s.getBoundingClientRect(); return lastY > r.top + r.height / 2; }).length;
+    const wantAfter = others[at - 1] ? others[at - 1].nextElementSibling : null;   // bảng gỗ của tầng đứng trước
+    if (at === 0) { const first = others[0]; if (first && section.nextElementSibling.nextElementSibling !== first) { main.insertBefore(section, first); main.insertBefore(board, first); } }
+    else if (wantAfter && wantAfter.nextElementSibling !== section) { wantAfter.after(section, board); }
+    placeTierBars();
+  };
+  tick = setInterval(follow, 30);
+  const end = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    clearInterval(tick);
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    dragLock = false;
+    applyOrder([...main.querySelectorAll('.shelf')].map(s => +s.dataset.tier));
+    section.classList.remove('dragging'); board.classList.remove('dragging');
+    paintTierBars();
+  };
+  const move = ev => { if (ev.pointerId === e.pointerId) lastY = ev.clientY; };
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+});
+
 // Thả một món trang trí vào vùng phía trên chồng sách thì đặt nó lên đỉnh chồng
 function dropOnStack(el, x, y) {
   for (const row of document.querySelectorAll('.shelf')) {
@@ -724,7 +839,7 @@ function closeBook(el) {
   front.classList.add('out');
   setTimeout(() => front.remove(), 300);
 }
-async function toggleBook(el) {
+async function toggleBook(el, quiet) {
   if (el.classList.contains('open')) return closeBook(el);
   if (el.dataset.busy) return;
   el.dataset.busy = 1;
@@ -734,11 +849,12 @@ async function toggleBook(el) {
   buildFront(el, it, img, img ? img.width / img.height : .68);
   el.classList.add('open');
   openIds.add(it.id);
-  setTimeout(() => el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }), 460);
+  if (!quiet) setTimeout(() => el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }), 460);
 }
 function activate(el) {
   const it = find(el.dataset.id);
-  if (it.type === 'book' && !it.flat && !document.body.classList.contains('arrange')) {
+  if (document.body.classList.contains('select')) return toggleSel(it);
+  if (it.type === 'book' && !isFlat(it) && !document.body.classList.contains('arrange')) {
     if (el.classList.contains('open')) openItem(it.id); else toggleBook(el);   // bìa đang mở: bấm để xem chi tiết / sửa
   } else if (it.kind === 'jar' && !document.body.classList.contains('arrange')) openJar();
   else if (it.kind === 'frame' && !document.body.classList.contains('arrange')) {
@@ -763,7 +879,10 @@ $('#btnBook').onclick = () => openBook();
 $('#btnDecor').onclick = () => $('#dlgDecor').showModal();
 $('#btnMore').onclick = () => $('#dlgMore').showModal();
 $('#btnArrange').onclick = () => {
+  if (show.on) endShow(false);
+  if (document.body.classList.contains('select')) endSelect();
   const on = document.body.classList.toggle('arrange');
+  paintTierBars();
   $('#btnArrange').textContent = on ? 'Xong' : 'Sắp xếp';
   $('#hint').hidden = !on;
 };
@@ -816,11 +935,119 @@ $('#mImport').onchange = async e => {
       t.objectStore('state').put(ns, 'main');
     });
     state = ns;
+    show.on = false; show.saved = null; $('#showBar').hidden = true;
     openIds.clear();
     images = Object.fromEntries(pics);
     render();
     $('#dlgMore').close();
   } catch (err) { alert('Không khôi phục được: ' + err.message); }
+};
+
+/* ---------- Mở hết bìa ---------- */
+const FILTER_NAMES = { '*': 'tất cả sách', '': 'sách chưa đọc', reading: 'sách đang đọc', done: 'sách đã đọc' };
+function showText() {
+  const n = state.shelves.flat().filter(wanted).length;
+  $('#showText').textContent = n ? `Đang mở bìa ${n} cuốn (${FILTER_NAMES[show.filter]}).` : `Không có cuốn nào trong nhóm “${FILTER_NAMES[show.filter]}”.`;
+}
+function startShow(filter) {
+  const cls = document.body.classList;
+  if (cls.contains('arrange')) $('#btnArrange').click();
+  if (cls.contains('select')) endSelect();
+  endPick();
+  if (!show.on) show.saved = new Set(openIds);
+  show.run++;
+  const run = show.run;
+  show.on = true; show.filter = filter;
+  openIds = new Set(show.saved);   // quay về những cuốn đã mở từ trước rồi mở thêm theo bộ lọc
+  $('#showFilter').value = filter;
+  $('#showBar').hidden = false;
+  $('#btnShow').classList.add('on');
+  render();
+  showText();
+  const todo = [...document.querySelectorAll('.book')].filter(el => wanted(find(el.dataset.id)) && !el.classList.contains('open'));
+  const step = Math.max(25, Math.min(70, 1400 / (todo.length || 1)));
+  todo.forEach((el, i) => setTimeout(() => { if (show.on && show.run === run && el.isConnected) toggleBook(el, true); }, 80 + i * step));
+  if (todo[0]) setTimeout(() => { if (show.run === run) todo[0].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }, 120);
+}
+function endShow(animate = true) {
+  if (!show.on) return;
+  const run = ++show.run;
+  const finish = () => {
+    if (show.run !== run) return;
+    openIds = show.saved || new Set();
+    show.on = false; show.saved = null;
+    $('#showBar').hidden = true;
+    $('#btnShow').classList.remove('on');
+    render();
+  };
+  const mine = [...document.querySelectorAll('.book.open')].filter(el => !show.saved.has(el.dataset.id));
+  if (!animate || !mine.length) return finish();
+  const step = Math.max(15, Math.min(45, 700 / mine.length));
+  mine.forEach((el, i) => setTimeout(() => { if (show.run === run) closeBook(el); }, i * step));
+  setTimeout(finish, mine.length * step + 380);
+}
+$('#btnShow').onclick = () => show.on ? endShow() : startShow(show.filter);
+$('#showEnd').onclick = () => endShow();
+$('#showFilter').onchange = () => startShow($('#showFilter').value);
+
+/* ---------- Chọn nhiều sách, random chiều cao ---------- */
+const sel = new Set();
+let heightBackup = null;
+function applySel() {
+  document.querySelectorAll('.item').forEach(el => el.classList.toggle('sel', sel.has(el.dataset.id)));
+  if (!document.body.classList.contains('select')) return;
+  const n = sel.size;
+  $('#selText').textContent = n ? `Đã chọn ${n} cuốn. Chạm sách để chọn hoặc bỏ chọn.` : 'Chạm vào các cuốn sách để chọn.';
+  $('#selRandom').disabled = !n;
+}
+function toggleSel(it) {
+  if (it.type !== 'book') return;
+  sel.has(it.id) ? sel.delete(it.id) : sel.add(it.id);
+  applySel();
+}
+function startSelect() {
+  if (show.on) endShow(false);
+  if (document.body.classList.contains('arrange')) $('#btnArrange').click();
+  endPick();
+  sel.clear(); heightBackup = null; $('#selUndo').hidden = true;
+  document.body.classList.add('select');
+  $('#selBar').hidden = false;
+  applySel();
+}
+function endSelect() {
+  document.body.classList.remove('select');
+  $('#selBar').hidden = true;
+  sel.clear(); applySel();
+}
+$('#mSelect').onclick = () => { $('#dlgMore').close(); startSelect(); };
+$('#selDone').onclick = endSelect;
+$('#selQuick').onchange = () => {
+  const v = $('#selQuick').value;
+  $('#selQuick').value = '';
+  if (!v) return;
+  sel.clear();
+  if (v !== 'none') for (const it of state.shelves.flat()) {
+    if (it.type === 'book' && (v === '*' || (v === 'unread' ? !it.status : it.status === v))) sel.add(it.id);
+  }
+  applySel();
+};
+$('#selRandom').onclick = () => {
+  const lo = Math.max(10, Math.min(33, +$('#hMin').value || 18)), hi = Math.max(lo, Math.min(33, +$('#hMax').value || 28));
+  $('#hMin').value = lo; $('#hMax').value = hi;
+  const books = state.shelves.flat().filter(i => sel.has(i.id));
+  const upright = books.filter(b => !b.flat);
+  if (!upright.length) return alert('Các cuốn đã chọn đều đang nằm ngang nên không đổi chiều cao được.');
+  heightBackup = new Map(upright.map(b => [b.id, b.cm]));
+  for (const b of upright) b.cm = Math.round((lo + Math.random() * (hi - lo)) * 2) / 2;
+  save(); render();
+  $('#selUndo').hidden = false;
+  if (upright.length < books.length) $('#selText').textContent = `Đã đổi ${upright.length} cuốn. ${books.length - upright.length} cuốn nằm ngang được giữ nguyên.`;
+};
+$('#selUndo').onclick = () => {
+  if (!heightBackup) return;
+  for (const [id, cm] of heightBackup) { const b = find(id); if (b) b.cm = cm; }
+  heightBackup = null; $('#selUndo').hidden = true;
+  save(); render();
 };
 
 /* ---------- Trạng thái đọc ---------- */
@@ -844,6 +1071,8 @@ function pickBook() {
   const unread = state.shelves.flat().filter(i => i.type === 'book' && !i.status);
   if (!unread.length) return alert('Không còn cuốn nào “Chưa đọc”. Hãy thêm sách, hoặc đổi trạng thái một cuốn.');
   if (document.body.classList.contains('arrange')) $('#btnArrange').click();
+  if (document.body.classList.contains('select')) endSelect();
+  if (show.on) endShow(false);
   $('#search').value = '';
   applySearch();
   const pool = unread.length > 1 ? unread.filter(i => i !== picked) : unread;
@@ -942,7 +1171,7 @@ function drawStatus(g, it, x, y, w, h) {
     g.fill();
     g.restore();
   } else if (it.status === 'done') {
-    const r = Math.min(w, h) * .22, cx = it.flat ? x + w - r * 1.6 : x + w / 2, cy = it.flat ? y + h / 2 : y + h - r * 1.5;
+    const r = Math.min(w, h) * .22, cx = isFlat(it) ? x + w - r * 1.6 : x + w / 2, cy = it.flat ? y + h / 2 : y + h - r * 1.5;
     g.fillStyle = '#e2b33c';
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#3a2706'; g.lineWidth = r * .28;
@@ -990,7 +1219,8 @@ async function shelfImage({ from, count, format, named }) {
     const info = stackInfo(row);
     const parts = await Promise.all(row.map(async (it, i) => {
       if (it.type === 'divider') return { it, w: it.cm || 1.6, pre: 0, gap: .25 };
-      if (it.type === 'book' && it.flat) {
+      if (info[i].hide) return { it, w: 0, pre: 0, gap: 0 };
+      if (isFlat(it)) {
         const st = info[i];
         return { it, flat: true, img: images[it.spine] && await picture(images[it.spine]), w: it.cm, h: it.cm * (it.ratio || .16), pre: st.ml, lift: st.lift, gap: .3 };
       }
