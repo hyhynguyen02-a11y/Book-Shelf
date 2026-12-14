@@ -988,6 +988,14 @@ function endShow(animate = true) {
 }
 $('#btnShow').onclick = () => show.on ? endShow() : startShow(show.filter);
 $('#showEnd').onclick = () => endShow();
+$('#showHide').onclick = () => { $('#showBar').hidden = true; };   // chỉ ẩn thông báo, kệ vẫn đang mở bìa
+// chừa chỗ ở cuối trang để thanh thông báo không che sách
+const fitBar = () => {
+  const h = Math.max(...['#showBar', '#selBar'].map(q => $(q).hidden ? 0 : $(q).offsetHeight));
+  document.body.style.setProperty('--bar', h ? h + 24 + 'px' : '0px');
+};
+const barWatch = new ResizeObserver(fitBar);
+barWatch.observe($('#showBar')); barWatch.observe($('#selBar'));
 $('#showFilter').onchange = () => startShow($('#showFilter').value);
 
 /* ---------- Chọn nhiều sách, random chiều cao ---------- */
